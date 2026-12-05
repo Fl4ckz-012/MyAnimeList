@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meu Caderno</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="lock"><div><h2>Entrar</h2><input id="lp" type="password" placeholder="Senha"><button class="main" id="lgo">Entrar</button><span id="lerr"></span></div></div>
+
+<div class="wrap">
+<header>
+  <button class="av" id="avBtn" aria-label="Perfil e molduras"><div class="foto" id="avFoto"></div><img class="frame" id="avFrame" alt=""></button>
+  <h1 id="nome"></h1>
+  <button id="cfgBtn">Ajustes</button>
+</header>
+<div class="bar" id="tabs"></div>
+<div class="bar" id="cats"></div>
+<main id="main"></main>
+</div>
+
+<dialog id="dI"></dialog>
+
+<dialog id="dCfg">
+  <h3 style="margin-top:0">Aparência</h3>
+  <div class="row" id="presets"></div>
+  <div class="row">
+    <label>Fundo 1<br><input type="color" id="c1"></label>
+    <label>Fundo 2<br><input type="color" id="c2"></label>
+    <label>Destaque<br><input type="color" id="acc"></label>
+    <label style="flex:2">Gradiente <input type="checkbox" id="gOn"><br><input type="range" id="gAng" min="0" max="360"></label>
+  </div>
+  <div class="row">
+    <label>Cor do texto<br><select id="txt"><option value="auto">Automática (se adapta ao tema)</option><option value="claro">Sempre clara</option><option value="escuro">Sempre escura</option><option value="custom">Personalizada</option></select></label>
+    <label>Texto personalizado<br><input type="color" id="tc"></label>
+    <label>Tamanho dos cards<br><input type="range" id="tam" min="110" max="230"></label>
+  </div>
+  <div class="row"><input id="nomeIn" placeholder="Nome do site"><button id="nomeOk">Salvar nome</button></div>
+  <h3>Listas</h3>
+  <div id="catList"></div>
+  <h3>Senha de entrada</h3>
+  <div class="row"><input id="sNova" type="password" placeholder="Nova senha (vazio remove)"><button id="sSalva">Salvar senha</button></div>
+  <p class="msg">A senha fica só neste navegador. Ela esconde a tela, mas não é segurança forte.</p>
+  <h3>Backup</h3>
+  <div class="row"><button id="exp">Exportar dados</button><button id="impB">Importar dados</button><input type="file" id="impF" accept=".json" hidden></div>
+  <div class="row"><button id="fechaCfg" class="main">Fechar</button></div>
+</dialog>
+
+<dialog id="dAv">
+  <h3 style="margin-top:0">Perfil</h3>
+  <div class="row"><input id="avUrl" placeholder="URL da foto de perfil"><button id="avSet">Usar foto</button></div>
+  <h3>Molduras</h3>
+  <div class="frames" id="frames"></div>
+  <div class="row" style="margin-top:10px"><input id="frUrl" placeholder="URL da moldura (PNG transparente)"><button id="frAdd">Adicionar</button></div>
+  <div class="row"><button id="frFile">Enviar do aparelho</button><button id="frNone">Sem moldura</button><input type="file" id="frInput" accept="image/*" hidden></div>
+  <div class="row"><button id="fechaAv" class="main">Fechar</button></div>
+</dialog>
+
+<script src="script.js"></script>
+</body>
+</html>
