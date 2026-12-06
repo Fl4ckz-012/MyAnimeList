@@ -14,7 +14,14 @@ const hoje=()=>new Date().toLocaleDateString('pt-BR');
 /* listas de arquivos (definidas em molduras/lista.js e capas/lista.js) */
 /* aceita 'x.png', './x.png' ou 'molduras/x.png'; nas molduras, sem extensão vira .png */
 const nomeArq=(f,pasta)=>{let n=String(f).trim().replace(/^\.?\//,'');if(n.startsWith(pasta+'/'))n=n.slice(pasta.length+1);if(pasta==='molduras'&&n&&!/\.[a-z0-9]+$/i.test(n))n+='.png';return n};
-const listaMoldurasSrc=()=>(window.MOLDURAS||[]).filter(f=>String(f).trim()).map(f=>'molduras/'+encodeURIComponent(nomeArq(f,'molduras')));
+/* MOLDURAS pode ser uma lista simples ou um objeto { 'Categoria': [arquivos] } */
+const molduraItens=()=>{
+  const M=window.MOLDURAS;if(!M)return [];
+  const grupos=Array.isArray(M)?{'':M}:M;
+  return Object.entries(grupos).flatMap(([cat,l])=>(Array.isArray(l)?l:[]).filter(f=>String(f).trim()).map(f=>({cat,src:'molduras/'+encodeURIComponent(nomeArq(f,'molduras'))})));
+};
+const molduraCats=()=>window.MOLDURAS&&!Array.isArray(window.MOLDURAS)?Object.keys(window.MOLDURAS):[];
+const listaMoldurasSrc=()=>molduraItens().map(x=>x.src);
 const capas=()=>(window.CAPAS||[]).filter(f=>String(f).trim()).map(f=>{const n=nomeArq(f,'capas');return{nome:n,src:'capas/'+encodeURIComponent(n)}});
 const semImg='onerror="this.replaceWith(Object.assign(document.createElement(\'small\'),{textContent:\'arquivo não encontrado\'}))"';
 const avisoMoldura=()=>typeof window.MOLDURAS==='undefined'
@@ -198,7 +205,9 @@ function perfil(){
   const top=notas.slice().sort((a,b)=>b.n-a.n)[0];
   const an=D.tema.anim;
   const st=(v,l,w)=>`<div class="stat${w?' wide':''}"><b>${esc(v)}</b><span>${l}</span></div>`;
-  const lista=listaMoldurasSrc();
+  const todas=molduraItens(),lista=todas.map(x=>x.src),cats=molduraCats();
+  const mc=cats.includes(V.molCat)?V.molCat:'todas';
+  const vis=mc==='todas'?todas:todas.filter(x=>x.cat===mc);
   $('#main').innerHTML=`<div class="perfil-head">${avatarHtml('xl')}<div class="perfil-info"><h2>${esc(nomeUser())}</h2><p class="msg" style="margin:0 0 6px;white-space:pre-wrap">${esc(D.perfil.bio||'Sem bio ainda. Escreva uma abaixo.')}</p><p class="msg" style="margin:0">Usando desde ${fmtData(D.desde)}</p></div></div>
   <div class="box"><h3 style="margin-top:0">Editar perfil</h3>
     <div class="row"><input id="pNome" placeholder="Seu nome" value="${esc(D.perfil.nome)}" maxlength="40"></div>
@@ -208,7 +217,8 @@ function perfil(){
     <div class="row"><input id="pUrl" placeholder="URL da foto de perfil"><button id="pFoto">Usar foto</button><button id="pSemFoto">Remover</button></div>
     <label class="msg">Tamanho da foto dentro da moldura<br><input type="range" id="pIns" min="0" max="26" value="${D.ins}" style="width:100%"></label>
     <h3>Moldura</h3>
-    <div class="frames" id="pFrames">${lista.map((f,i)=>`<button class="fr ${f===D.moldura?'on':''}" data-fr="${i}" aria-label="Moldura ${i+1}"><img src="${esc(f)}" alt="Moldura ${i+1}" ${semImg}></button>`).join('')||`<span class="msg">${avisoMoldura()}</span>`}</div>
+    ${cats.length?`<div class="bar" id="pCats"><button data-mc="todas" class="${mc==='todas'?'on':''}">Todas (${todas.length})</button>${cats.map(c=>`<button data-mc="${esc(c)}" class="${mc===c?'on':''}">${esc(c)} (${todas.filter(x=>x.cat===c).length})</button>`).join('')}</div>`:''}
+    <div class="frames" id="pFrames">${vis.map((x,i)=>`<button class="fr ${x.src===D.moldura?'on':''}" data-src="${esc(x.src)}" title="${esc(decodeURIComponent(x.src.split('/').pop()))}" aria-label="Moldura ${i+1}"><img src="${esc(x.src)}" alt="Moldura ${i+1}" ${semImg}></button>`).join('')||`<span class="msg">${todas.length?'Nenhuma moldura nesta categoria ainda.':avisoMoldura()}</span>`}</div>
     <div class="row" style="margin-top:8px"><button id="pSemMol">Sem moldura</button></div>
     <p class="msg">Mais molduras: ponha o PNG na pasta molduras e escreva o nome em molduras/lista.js.</p>
   </div>
@@ -228,7 +238,8 @@ function perfil(){
   $('#pSemFoto').onclick=()=>{D.avatar='';save();avatar();render()};
   $('#pIns').oninput=()=>{D.ins=+$('#pIns').value;save();avatar()};
   $('#pSemMol').onclick=()=>{D.moldura='';save();avatar();render()};
-  $('#pFrames').onclick=e=>{const b=e.target.closest('[data-fr]');if(b){D.moldura=lista[+b.dataset.fr];save();avatar();render()}};
+  $('#pFrames').onclick=e=>{const b=e.target.closest('[data-src]');if(b){D.moldura=b.dataset.src;save();avatar();render()}};
+  if($('#pCats'))$('#pCats').onclick=e=>{const b=e.target.closest('[data-mc]');if(b){V.molCat=b.dataset.mc;render()}};
 }
 function card(i){
   const pg=i.status==='and'&&+i.eps?`<div class="pg"><i style="width:${Math.min(100,(+i.ep||0)/i.eps*100)}%"></i></div>`:'';
