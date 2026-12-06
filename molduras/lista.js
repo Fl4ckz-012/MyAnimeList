@@ -20,6 +20,11 @@ window.MOLDURAS = {
     'yoriichi.png',
     'mitsuri.png',
     'miku.png',
+    'albedo.png',
+    'albedo1.png',
+    'luffy-gear5.png',
+    'levi.png',
+    
   ],
   'Jogos': [
     'gta6.png',
@@ -38,6 +43,7 @@ window.MOLDURAS = {
     'ghost-spider.png',
     'venom.png',
     'homem-de-ferro.png',
+    'gwen.png'
   ],
   'Originais': [
     // suas molduras feitas por você entram aqui
