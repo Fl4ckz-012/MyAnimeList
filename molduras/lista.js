@@ -20,6 +20,15 @@ window.MOLDURAS = [
   'springtrap.png',
   'redbull.png',
   'homem-de-ferro.png',
+  'kokushibo.png',
+  'yoriichi.png',
+  'nami.png',
+  'mitsuri.png',
+  'fnaf.png',
+  'formula1.png',
+  'monster.png',
+  'shenlong1.png',
+  'spiderman.png',
 
 
 
