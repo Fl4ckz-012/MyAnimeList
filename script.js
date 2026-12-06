@@ -21,8 +21,8 @@ const avisoMoldura=()=>typeof window.MOLDURAS==='undefined'
   ?'O arquivo molduras/lista.js não foi carregado ou tem erro. Confira se o index.html tem &lt;script src="molduras/lista.js"&gt; e veja o console (F12).'
   :'A lista está vazia. Em molduras/lista.js escreva o nome do arquivo entre aspas, sem // na frente, por exemplo: \'shenlong.png\',';
 
-function load(){
-  let d;try{d=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+function load(salvo){
+  let d=salvo;if(!d){try{d=JSON.parse(localStorage.getItem(KEY))}catch(e){}}
   if(!d){try{const o=JSON.parse(localStorage.getItem('meu-caderno-v1'));if(o)d={
     itens:(o.animes||[]).map(a=>({id:a.id,cat:'anime',titulo:a.titulo,status:a.status,capa:a.capa,ano:a.ano,sit:a.sit,sin:a.sin,hist:a.hist||[]})),
     tarefas:(o.notas||[]).map(n=>({id:n.id,t:n.t,d:n.d,p:2,ok:n.ok})),tema:o.tema,avatar:o.avatar,frames:o.frames,frame:o.frame,pass:o.pass}}catch(e){}}
@@ -38,10 +38,16 @@ function load(){
   if(d.moldura&&!listaMoldurasSrc().includes(d.moldura))d.moldura='';
   return d;
 }
-let D=load();
+let D;
 
 /* ---------- armazenamento ---------- */
-function usoKB(){return Math.round((localStorage.getItem(KEY)||'').length*2/1024)}
+/* IndexedDB: guarda os dados sem o limite de ~5 MB do localStorage */
+let idb=null;
+function abreDB(){return new Promise(res=>{try{const r=indexedDB.open('meu-caderno',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);r.onblocked=()=>res(null)}catch(e){res(null)}})}
+function dbGet(k){return new Promise(res=>{if(!idb)return res(undefined);try{const q=idb.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>res(undefined)}catch(e){res(undefined)}})}
+function dbSet(v){return new Promise(res=>{if(!idb)return res(false);try{const t=idb.transaction('kv','readwrite');t.objectStore('kv').put(v,'dados');t.oncomplete=()=>res(true);t.onerror=()=>res(false);t.onabort=()=>res(false)}catch(e){res(false)}})}
+function usoKB(){try{return Math.round(JSON.stringify(D).length/1024)}catch(e){return 0}}
+const fmtKB=kb=>kb>=1048576?(kb/1048576).toFixed(1)+' GB':kb>=1024?(kb/1024).toFixed(1)+' MB':kb+' KB';
 function limpaEmbutidas(){
   D.frames=(D.frames||[]).filter(f=>!String(f).startsWith('data:'));
   if(String(D.avatar||'').startsWith('data:'))D.avatar='';
@@ -50,7 +56,10 @@ function limpaEmbutidas(){
     if(String(i.banner||'').startsWith('data:'))i.banner='';
   });
 }
-function save(){
+let pend=null;
+function save(){clearTimeout(pend);pend=setTimeout(()=>{pend=null;gravar()},120)}
+async function gravar(){
+  if(idb&&await dbSet(D))return;
   try{localStorage.setItem(KEY,JSON.stringify(D))}
   catch(e){
     if(confirm('O navegador ficou sem espaço. Remover as imagens embutidas antigas para liberar? As capas atingidas ficam vazias, e você pode buscar o anime de novo para recuperar.')){
@@ -60,6 +69,9 @@ function save(){
     }
   }
 }
+const descarrega=()=>{if(pend){clearTimeout(pend);pend=null;gravar()}};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')descarrega()});
+addEventListener('pagehide',descarrega);
 
 /* ---------- tema com contraste automático ---------- */
 function rl(h){const n=parseInt(h.slice(1),16);return[n>>16,(n>>8)&255,n&255].map(v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)}).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0)}
@@ -206,7 +218,7 @@ function perfil(){
     ${st(it.filter(i=>i.fav).length,'Favoritos')}${st(media,'Nota média')}
     ${st(D.tarefas.filter(t=>!t.ok).length,'Tarefas pendentes')}${st(D.tarefas.filter(t=>t.ok).length,'Tarefas feitas')}
     ${D.cats.map(c=>st(it.filter(i=>i.cat===c.id).length,'em '+esc(c.nome))).join('')}
-    ${st(capas().length,'Capas na pasta')}${st(lista.length,'Molduras na pasta')}${st(usoKB()+' KB','Espaço usado')}
+    ${st(capas().length,'Capas na pasta')}${st(lista.length,'Molduras na pasta')}${st(fmtKB(usoKB()),'Dados salvos')}
     ${st(top?`${top.i.titulo} (${top.n})`:'–','Mais bem avaliado',1)}
     ${st(it.slice(0,3).map(i=>i.titulo).join(', ')||'–','Adicionados recentemente',1)}
     ${st(an.on?'Animado: '+AN_TIPOS[an.tipo]:'Cores fixas','Tema atual',1)}
@@ -456,13 +468,27 @@ $('#catList').onclick=e=>{
   if(d){if(D.cats.length<2)return alert('Mantenha pelo menos uma lista.');
     if(confirm('Excluir esta lista e todos os itens dela?')){D.cats=D.cats.filter(c=>c.id!==d.dataset.del);D.itens=D.itens.filter(i=>i.cat!==d.dataset.del);D.cat=D.cats[0].id;save();catList();render()}}
 };
-function usoAtual(){$('#uso').textContent='Espaço usado: '+usoKB()+' KB de cerca de 5000 KB'}
+function usoAtual(){
+  $('#uso').textContent='Dados do site: '+fmtKB(usoKB());
+  if(navigator.storage&&navigator.storage.estimate)navigator.storage.estimate().then(e=>{if(e.quota)$('#uso').textContent+=' · espaço livre no navegador: cerca de '+fmtKB(Math.round((e.quota-(e.usage||0))/1024))}).catch(()=>{});
+}
 function abreCfg(){catList();usoAtual();$('#dCfg').showModal()}
 $('#cfgBtn').onclick=abreCfg;
 $('#limpa').onclick=()=>{limpaEmbutidas();save();usoAtual();render();alert('Pronto.')};
 $('#fechaCfg').onclick=()=>$('#dCfg').close();
 $('#exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(D)],{type:'application/json'}));a.download='meu-caderno-backup.json';a.click()};
 $('#impB').onclick=()=>$('#impF').click();
-$('#impF').onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].text());localStorage.setItem(KEY,JSON.stringify(Object.assign(D,j)));location.reload()}catch(x){alert('Arquivo inválido.')}};
+$('#impF').onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].text());Object.assign(D,j);await gravar();location.reload()}catch(x){alert('Arquivo inválido.')}};
 
-aplicaTema();cabeca();avatar();trava();render();
+/* ---------- início ---------- */
+(async()=>{
+  idb=await abreDB();
+  const salvo=await dbGet('dados');
+  D=load(salvo);
+  if(idb&&!salvo){
+    /* primeira vez com IndexedDB: leva os dados antigos do localStorage e libera aquele espaço */
+    if(await dbSet(D)){try{localStorage.removeItem(KEY)}catch(e){}}
+  }
+  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+  aplicaTema();cabeca();avatar();trava();render();
+})();
