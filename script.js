@@ -2,9 +2,18 @@ const $=s=>document.querySelector(s);
 const ST={and:'Em andamento',nao:'Não assistido',ja:'Já assistido'};
 const KEY='meu-caderno-v2';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const cu=u=>u?`background-image:url('${String(u).replace(/['"()\\\s]/g,c=>'%'+c.charCodeAt(0).toString(16))}')`:'';
+const cu=u=>{
+  if(!u)return '';
+  const s=String(u).trim();
+  if(!s)return '';
+  if(s.startsWith('data:'))return `background-image:url("${s}")`;
+  return `background-image:url('${s.replace(/['"()\\\s]/g,c=>'%'+c.charCodeAt(0).toString(16))}')`;
+};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 const hoje=()=>new Date().toLocaleDateString('pt-BR');
+/* listas de arquivos (definidas em molduras/lista.js e capas/lista.js) */
+const listaMoldurasSrc=()=>(window.MOLDURAS||[]).map(f=>'molduras/'+encodeURIComponent(f));
+const capas=()=>(window.CAPAS||[]).map(f=>({nome:f,src:'capas/'+encodeURIComponent(f)}));
 
 function load(){
   let d;try{d=JSON.parse(localStorage.getItem(KEY))}catch(e){}
@@ -14,10 +23,33 @@ function load(){
   d=d||{};Object.keys(d).forEach(k=>d[k]===undefined&&delete d[k]);
   d=Object.assign({nome:'Meu Caderno',cats:[{id:'anime',nome:'Animes',api:true},{id:'geral',nome:'Geral'}],itens:[],tarefas:[],avatar:'',frames:[],frame:-1,pass:'',cat:'anime',tam:150,tab:'lib'},d);
   d.tema=Object.assign({c1:'#14131f',c2:'#2a2550',ang:150,g:true,acc:'#e5383b',txt:'auto',tc:'#ffffff'},d.tema||{});
+  /* molduras: guarda só o caminho; descarta as antigas embutidas (pesadas) */
+  d.frames=[];
+  if(d.moldura&&!listaMoldurasSrc().includes(d.moldura))d.moldura='';
   return d;
 }
 let D=load();
-function save(){try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){alert('Sem espaço para salvar. Use links em vez de imagens grandes.')}}
+
+/* ---------- armazenamento ---------- */
+function usoKB(){return Math.round((localStorage.getItem(KEY)||'').length*2/1024)}
+function limpaEmbutidas(){
+  D.frames=(D.frames||[]).filter(f=>!String(f).startsWith('data:'));
+  if(String(D.avatar||'').startsWith('data:'))D.avatar='';
+  D.itens.forEach(i=>{
+    if(String(i.capa||'').startsWith('data:'))i.capa='';
+    if(String(i.banner||'').startsWith('data:'))i.banner='';
+  });
+}
+function save(){
+  try{localStorage.setItem(KEY,JSON.stringify(D))}
+  catch(e){
+    if(confirm('O navegador ficou sem espaço. Remover as imagens embutidas antigas para liberar? As capas atingidas ficam vazias, e você pode buscar o anime de novo para recuperar.')){
+      limpaEmbutidas();
+      try{localStorage.setItem(KEY,JSON.stringify(D))}
+      catch(e2){alert('Ainda sem espaço. Exporte o backup em Ajustes e limpe os dados do site no navegador.')}
+    }
+  }
+}
 
 /* ---------- tema com contraste automático ---------- */
 function rl(h){const n=parseInt(h.slice(1),16);return[n>>16,(n>>8)&255,n&255].map(v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)}).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0)}
@@ -54,38 +86,31 @@ $('#lgo').onclick=async()=>{if(await hash($('#lp').value)===D.pass){sessionStora
 $('#lp').onkeydown=e=>{if(e.key==='Enter')$('#lgo').click()};
 $('#sSalva').onclick=async()=>{const v=$('#sNova').value;D.pass=v?await hash(v):'';save();sessionStorage.setItem('ok','1');$('#sNova').value='';alert(v?'Senha salva.':'Senha removida.')};
 
-/* ---------- imagens ---------- */
+/* ---------- imagens e links ---------- */
 async function salvaImg(url){
   if(!url)return '';
   const limpo=String(url).trim();
   if(!limpo)return '';
   if(limpo.startsWith('data:'))return limpo;
-  const finalUrl=/^https?:\/\//i.test(limpo)?limpo:'https://'+limpo;
-  try{
-    const r=await fetch(finalUrl);
-    if(!r.ok)return finalUrl;
-    const b=await r.blob();
-    if(b.size>500000)return finalUrl;
-    return await new Promise(ok=>{const f=new FileReader();f.onload=()=>ok(f.result);f.onerror=()=>ok(finalUrl);f.readAsDataURL(b)});
-  }catch(e){
-    return finalUrl;
-  }
+  return /^https?:\/\//i.test(limpo)?limpo:'https://'+limpo;
 }
-
 function normalizaLink(url){
   const u=String(url||'').trim();
   if(!u)return '';
+  if(u.startsWith('data:'))return u;
   if(/^https?:\/\//i.test(u))return u;
   return 'https://'+u;
 }
+
+const imgUrl=u=>{const s=String(u||'').trim();if(!s)return '';if(/^(data:|https?:\/\/|capas\/|molduras\/)/i.test(s))return s;return 'https://'+s};
 
 /* ---------- estado e render ---------- */
 let V={mode:'home',st:'todos',q:'',ord:'recente',tf:'pend'};
 function cabeca(){$('#nome').textContent=D.nome;document.title=D.nome;$('#nomeIn').value=D.nome}
 function render(){
-  $('#tabs').innerHTML=`<button class="${D.tab==='lib'?'on':''}" data-t="lib">Biblioteca</button><button class="${D.tab==='tar'?'on':''}" data-t="tar">Tarefas</button>`;
+  $('#tabs').innerHTML=`<button class="${D.tab==='lib'?'on':''}" data-t="lib">Biblioteca</button><button class="${D.tab==='tar'?'on':''}" data-t="tar">Tarefas</button><button class="${D.tab==='cap'?'on':''}" data-t="cap">Capas</button>`;
   $('#cats').innerHTML=D.tab==='lib'?D.cats.map(c=>`<button class="${c.id===D.cat?'on':''}" data-c="${c.id}">${esc(c.nome)}</button>`).join('')+'<button data-c="+">＋ Lista</button>':'';
-  D.tab==='lib'?lib():tar();
+  D.tab==='lib'?lib():D.tab==='tar'?tar():capasTab();
 }
 $('#tabs').onclick=e=>{const b=e.target.closest('[data-t]');if(b){D.tab=b.dataset.t;V.mode='home';save();render()}};
 $('#cats').onclick=e=>{
@@ -96,6 +121,12 @@ $('#cats').onclick=e=>{
   V={...V,mode:'home',st:'todos',q:''};save();render();
 };
 
+function capasTab(){
+  const l=capas();
+  $('#main').innerHTML=l.length
+    ?`<p class="msg">${l.length} capas na pasta capas. Para ter mais, coloque a imagem na pasta e escreva o nome em capas/lista.js. Ao adicionar ou editar um item, use "Escolher capa da pasta".</p><div class="grid">${l.map(c=>`<div class="card"><div class="cv" style="${cu(c.src)}"></div><div class="tt" title="${esc(c.nome)}">${esc(c.nome)}</div></div>`).join('')}</div>`
+    :'<div class="empty">Nenhuma capa ainda. Coloque as imagens na pasta capas e escreva os nomes em capas/lista.js.</div>';
+}
 function card(i){
   const pg=i.status==='and'&&+i.eps?`<div class="pg"><i style="width:${Math.min(100,(+i.ep||0)/i.eps*100)}%"></i></div>`:'';
   return `<button class="card" data-id="${i.id}"><div class="cv" style="${cu(i.capa)}">${i.capa?'':'Sem capa'}${i.nota!==''&&i.nota!=null?`<span class="bd">★ ${esc(i.nota)}</span>`:''}${i.fav?'<span class="fv">♥</span>':''}</div><div class="tt">${esc(i.titulo)}</div>${pg}</button>`;
@@ -203,13 +234,16 @@ async function buscarJikan(q){
 function abre(id){
   const it=id?D.itens.find(x=>x.id===id):{status:'nao'};
   const cat=D.cats.find(c=>c.id===D.cat);
-  const bgUrl=normalizaLink(it.banner)||normalizaLink(it.capa)||'';
+  let capaSel=it.capa||'',bannerSel=it.banner||'';
+  const bgUrl=imgUrl(it.banner)||imgUrl(it.capa)||'';
+  const capaUrl=imgUrl(it.capa)||'';
   const linkUrl=normalizaLink(it.link);
+  const buscaAssistir='https://www.google.com/search?q='+encodeURIComponent((it.titulo||'')+' assistir online');
   const hero=id?`<div class="hero ${bgUrl?'has-bg':''}">
-    ${bgUrl?`<div class="hero-bg" style="${cu(bgUrl)}"></div>`:''}
+    ${bgUrl?`<img class="hero-img" src="${esc(bgUrl)}" alt="" onerror="this.style.display='none'"><div class="hero-grad"></div>`:''}
     <div class="hero-body">
       <div class="hero-top">
-        ${it.capa?`<div class="big" style="${cu(normalizaLink(it.capa))}"></div>`:''}
+        ${capaUrl?`<div class="big" style="${cu(capaUrl)}"></div>`:''}
         <div class="hero-meta">
           <h2 class="hero-title">${esc(it.titulo)}${it.fav?' <span class="fav-heart">♥</span>':''}</h2>
           <div class="hero-badges">
@@ -220,7 +254,12 @@ function abre(id){
             ${+it.eps?`<span class="pill">${esc(it.ep||0)}/${esc(it.eps)} eps</span>`:''}
           </div>
           <p class="hero-sin">${esc(it.sin||'Sem resumo.')}</p>
-          ${linkUrl?`<p style="margin:10px 0 0"><a href="${esc(linkUrl)}" target="_blank" rel="noopener noreferrer" class="hero-link">▶ Onde assistir / Abrir link</a></p>`:''}
+          <p style="margin:12px 0 0;display:flex;gap:8px;flex-wrap:wrap">
+            ${linkUrl
+              ? `<a href="${esc(linkUrl)}" target="_blank" rel="noopener noreferrer" class="hero-link">▶ Onde assistir / Abrir link</a>`
+              : `<a href="${esc(buscaAssistir)}" target="_blank" rel="noopener noreferrer" class="hero-link">🔍 Onde assistir</a>`
+            }
+          </p>
         </div>
       </div>
       ${it.obs?`<div class="hero-box"><b>Minhas anotações</b><p>${esc(it.obs)}</p></div>`:''}
@@ -231,7 +270,8 @@ function abre(id){
     <div class="row"><input id="fT" placeholder="Título" value="${esc(it.titulo)}"><select id="fS">${Object.entries(ST).map(([k,v])=>`<option value="${k}" ${k===it.status?'selected':''}>${v}</option>`).join('')}</select></div>
     <div class="row"><input id="fN" type="number" min="0" max="10" step="0.1" placeholder="Nota (0–10)" value="${esc(it.nota)}"><input id="fE" type="number" min="0" placeholder="Ep. atual" value="${esc(it.ep)}"><input id="fEs" type="number" min="0" placeholder="Total de eps" value="${esc(it.eps)}"></div>
     <div class="row"><input id="fA" placeholder="Lançamento / ano" value="${esc(it.ano)}"><input id="fSit" placeholder="Situação" value="${esc(it.sit)}"></div>
-    <div class="row"><input id="fC" placeholder="URL da capa" value="${it.capa&&it.capa.startsWith('data:')?'':esc(it.capa)}"><input id="fB" placeholder="URL do fundo (banner)" value="${it.banner&&it.banner.startsWith('data:')?'':esc(it.banner)}"></div>
+    <div class="row" style="align-items:center"><div id="capaPrev" class="big" style="flex:none;min-width:0;width:64px"></div><button type="button" id="capaBtn">Escolher capa da pasta</button><button type="button" id="capaNo">Remover capa</button></div>
+    <div class="capas-sel" id="capaGal" hidden></div>
     <div class="row"><input id="fL" placeholder="Link (onde assistir)" value="${esc(it.link)}"></div>
     <textarea id="fSin" rows="3" placeholder="Resumo">${esc(it.sin)}</textarea>
     <textarea id="fO" rows="2" placeholder="Minhas anotações" style="margin-top:8px">${esc(it.obs)}</textarea></details>
@@ -239,6 +279,17 @@ function abre(id){
   <div class="row" style="margin-top:12px">${id?'<button id="fFav">'+(it.fav?'♥ Favoritado':'♡ Favoritar')+'</button><button id="fDel">Excluir</button>':''}<button id="fOk" class="main">Salvar</button><button id="fX">Fechar</button></div></div>`;
   $('#dI').showModal();
   $('#fX').onclick=()=>$('#dI').close();
+  const prev=()=>{$('#capaPrev').setAttribute('style','flex:none;min-width:0;width:64px;'+cu(imgUrl(capaSel)))};
+  prev();
+  $('#capaBtn').onclick=()=>{
+    const g=$('#capaGal');
+    if(!g.hidden){g.hidden=true;return}
+    const l=capas();
+    g.innerHTML=l.length?l.map(c=>`<button type="button" data-cap="${esc(c.src)}" class="${c.src===capaSel?'on':''}" title="${esc(c.nome)}"><img src="${esc(c.src)}" alt="${esc(c.nome)}"></button>`).join(''):'<span class="msg">Nenhuma capa na pasta ainda. Adicione em capas/lista.js.</span>';
+    g.hidden=false;
+  };
+  $('#capaGal').onclick=e=>{const b=e.target.closest('[data-cap]');if(!b)return;capaSel=b.dataset.cap;prev();$('#capaGal').hidden=true};
+  $('#capaNo').onclick=()=>{capaSel='';prev()};
   if($('#fbusca')){
     $('#fq').onkeydown=e=>{if(e.key==='Enter')$('#fbusca').click()};
     $('#fbusca').onclick=async()=>{
@@ -259,17 +310,14 @@ function abre(id){
       }
     };
     $('#fres').onclick=e=>{const r=e.target.closest('[data-r]');if(!r)return;const a=window._res[r.dataset.r];
-      $('#fT').value=a.titulo||'';$('#fC').value=a.capa||'';$('#fB').value=a.banner||'';
+      $('#fT').value=a.titulo||'';if(!String(capaSel).startsWith('capas/'))capaSel=a.capa||'';bannerSel=a.banner||'';prev();
       $('#fA').value=a.ano||'';$('#fSit').value=a.sit||'';$('#fSin').value=a.sin||'';
       $('#fN').value=a.nota||'';$('#fEs').value=a.eps||'';$('#fres').innerHTML='<p class="msg">Dados e fundo preenchidos. Confira e salve.</p>'};
   }
   $('#fOk').onclick=async()=>{
     const t=$('#fT').value.trim();if(!t)return alert('Digite um título.');
     const st=$('#fS').value;
-    const u=$('#fC').value.trim();
-    const b=$('#fB').value.trim();
-    const capa=u?await salvaImg(u):(it.capa||'');
-    const banner=b?await salvaImg(b):(it.banner||'');
+    const capa=capaSel,banner=bannerSel;
     const link=normalizaLink($('#fL').value);
     const dados={titulo:t,status:st,nota:$('#fN').value,ep:$('#fE').value,eps:$('#fEs').value,ano:$('#fA').value.trim(),sit:$('#fSit').value.trim(),capa,banner,link,sin:$('#fSin').value.trim(),obs:$('#fO').value.trim()};
     if(id){if(it.status!==st)(it.hist=it.hist||[]).push({s:st,d:hoje()});Object.assign(it,dados)}
@@ -297,20 +345,18 @@ function tar(){
   $('#tTxt').onkeydown=e=>{if(e.key==='Enter')addTar()};
 }
 
-/* ---------- avatar e molduras ---------- */
+/* ---------- avatar e molduras (somente as da pasta molduras) ---------- */
 function avatar(){
   $('#avFoto').style.backgroundImage=D.avatar?`url('${D.avatar}')`:'none';
-  const f=D.frames[D.frame];$('#avFrame').src=f||'';$('#avFrame').style.display=f?'block':'none';
-  $('#frames').innerHTML=D.frames.map((f,i)=>`<div style="position:relative"><button class="fr ${i===D.frame?'on':''}" data-fr="${i}"><img src="${f}" alt="Moldura ${i+1}"></button><button data-rm="${i}" aria-label="Remover" style="position:absolute;top:-6px;right:-6px;padding:0 6px;border-radius:99px">✕</button></div>`).join('')||'<span class="msg">Nenhuma moldura ainda.</span>';
+  const m=D.moldura||'';
+  if(m)$('#avFrame').src=m;else $('#avFrame').removeAttribute('src');
+  $('#avFrame').style.display=m?'block':'none';
+  $('#frames').innerHTML=listaMoldurasSrc().map((f,i)=>`<button class="fr ${f===m?'on':''}" data-fr="${i}" aria-label="Moldura ${i+1}"><img src="${esc(f)}" alt="Moldura ${i+1}"></button>`).join('')||'<span class="msg">Nenhuma moldura ainda. Coloque PNGs na pasta molduras e liste em molduras/lista.js.</span>';
 }
 $('#avBtn').onclick=()=>{avatar();$('#dAv').showModal()};
 $('#avSet').onclick=async()=>{const u=$('#avUrl').value.trim();if(!u)return;D.avatar=await salvaImg(u);save();avatar()};
-$('#frAdd').onclick=async()=>{const u=$('#frUrl').value.trim();if(!u)return;D.frames.push(await salvaImg(u));D.frame=D.frames.length-1;$('#frUrl').value='';save();avatar()};
-$('#frFile').onclick=()=>$('#frInput').click();
-$('#frInput').onchange=async e=>{const f=e.target.files[0];if(!f)return;D.frames.push(await lerArq(f));D.frame=D.frames.length-1;save();avatar();e.target.value=''};
-$('#frNone').onclick=()=>{D.frame=-1;save();avatar()};
-$('#frames').onclick=e=>{const s=e.target.closest('[data-fr]'),r=e.target.closest('[data-rm]');
-  if(s){D.frame=+s.dataset.fr;save();avatar()}if(r){D.frames.splice(+r.dataset.rm,1);D.frame=-1;save();avatar()}};
+$('#frNone').onclick=()=>{D.moldura='';save();avatar()};
+$('#frames').onclick=e=>{const b=e.target.closest('[data-fr]');if(b){D.moldura=listaMoldurasSrc()[+b.dataset.fr];save();avatar()}};
 $('#fechaAv').onclick=()=>$('#dAv').close();
 
 /* ---------- ajustes, listas, backup ---------- */
@@ -323,7 +369,9 @@ $('#catList').onclick=e=>{
   if(d){if(D.cats.length<2)return alert('Mantenha pelo menos uma lista.');
     if(confirm('Excluir esta lista e todos os itens dela?')){D.cats=D.cats.filter(c=>c.id!==d.dataset.del);D.itens=D.itens.filter(i=>i.cat!==d.dataset.del);D.cat=D.cats[0].id;save();catList();render()}}
 };
-$('#cfgBtn').onclick=()=>{catList();$('#dCfg').showModal()};
+function usoAtual(){$('#uso').textContent='Espaço usado: '+usoKB()+' KB de cerca de 5000 KB'}
+$('#cfgBtn').onclick=()=>{catList();usoAtual();$('#dCfg').showModal()};
+$('#limpa').onclick=()=>{limpaEmbutidas();save();usoAtual();render();alert('Pronto.')};
 $('#fechaCfg').onclick=()=>$('#dCfg').close();
 $('#exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(D)],{type:'application/json'}));a.download='meu-caderno-backup.json';a.click()};
 $('#impB').onclick=()=>$('#impF').click();

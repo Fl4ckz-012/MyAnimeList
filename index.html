@@ -43,6 +43,8 @@
   <h3>Senha de entrada</h3>
   <div class="row"><input id="sNova" type="password" placeholder="Nova senha (vazio remove)"><button id="sSalva">Salvar senha</button></div>
   <p class="msg">A senha fica só neste navegador. Ela esconde a tela, mas não é segurança forte.</p>
+  <h3>Armazenamento</h3>
+  <div class="row"><span class="msg" id="uso" style="align-self:center"></span><button id="limpa">Liberar espaço</button></div>
   <h3>Backup</h3>
   <div class="row"><button id="exp">Exportar dados</button><button id="impB">Importar dados</button><input type="file" id="impF" accept=".json" hidden></div>
   <div class="row"><button id="fechaCfg" class="main">Fechar</button></div>
@@ -53,11 +55,13 @@
   <div class="row"><input id="avUrl" placeholder="URL da foto de perfil"><button id="avSet">Usar foto</button></div>
   <h3>Molduras</h3>
   <div class="frames" id="frames"></div>
-  <div class="row" style="margin-top:10px"><input id="frUrl" placeholder="URL da moldura (PNG transparente)"><button id="frAdd">Adicionar</button></div>
-  <div class="row"><button id="frFile">Enviar do aparelho</button><button id="frNone">Sem moldura</button><input type="file" id="frInput" accept="image/*" hidden></div>
+  <div class="row" style="margin-top:10px"><button id="frNone">Sem moldura</button></div>
+  <p class="msg">Para ter mais molduras, coloque o PNG na pasta molduras e escreva o nome em molduras/lista.js.</p>
   <div class="row"><button id="fechaAv" class="main">Fechar</button></div>
 </dialog>
 
+<script src="molduras/lista.js"></script>
+<script src="capas/lista.js"></script>
 <script src="script.js"></script>
 </body>
 </html>
