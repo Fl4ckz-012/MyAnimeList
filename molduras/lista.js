@@ -20,11 +20,6 @@ window.MOLDURAS = {
     'yoriichi.png',
     'mitsuri.png',
     'miku.png',
-    'albedo.png',
-    'albedo1.png',
-    'luffy-gear5.png',
-    'levi.png',
-    
   ],
   'Jogos': [
     'gta6.png',
@@ -43,9 +38,30 @@ window.MOLDURAS = {
     'ghost-spider.png',
     'venom.png',
     'homem-de-ferro.png',
-    'gwen.png'
   ],
   'Originais': [
     // suas molduras feitas por você entram aqui
   ],
+};
+
+// Conquistas que desbloqueiam molduras (opcional).
+// Formato: 'arquivo.png': 'conquista'. As molduras que não estão aqui ficam livres desde o início.
+// Conquistas possíveis (o número é a meta):
+//   itens-10, itens-50, itens-150            itens na lista
+//   concluidos-5, -25, -50, -100             animes concluídos
+//   eps-100, eps-500, eps-1000               episódios assistidos
+//   fav-10                                   favoritos
+//   notas-10, notas-30                       itens avaliados
+//   tarefas-10, tarefas-25, tarefas-100      tarefas concluídas
+//   dias-7, dias-30, dias-100                dias de uso
+// Para liberar tudo, apague as linhas abaixo (ou marque "Liberar todas as molduras" em Ajustes).
+window.DESBLOQUEIO = {
+  'yoriichi.png': 'concluidos-25',
+  'kokushibo.png': 'concluidos-50',
+  'shenlong.png': 'concluidos-100',
+  'springtrap.png': 'itens-50',
+  'gta6.png': 'eps-500',
+  'venom.png': 'fav-10',
+  'homem-de-ferro.png': 'tarefas-25',
+  'touka.png': 'notas-10',
 };
