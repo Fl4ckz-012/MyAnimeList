@@ -233,6 +233,24 @@ addEventListener('beforeinstallprompt',e=>{e.preventDefault();window._inst=e;con
 function registraSW(){
   if('serviceWorker' in navigator&&(location.protocol==='https:'||['localhost','127.0.0.1'].includes(location.hostname)))navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
+async function diagInstala(){
+  const t=$('#xInstT');t.style.whiteSpace='pre-line';t.textContent='Verificando…';
+  if(matchMedia&&matchMedia('(display-mode: standalone)').matches){t.textContent='O app já está instalado e aberto como app.';return}
+  const existe=async u=>{try{return (await fetch(u,{cache:'no-store'})).ok}catch(e){return false}};
+  const [m,s,i1,i2]=await Promise.all([existe('manifest.webmanifest'),existe('sw.js'),existe('icons/icon-192.png'),existe('icons/icon-512.png')]);
+  let reg=null;try{reg=('serviceWorker' in navigator)?await navigator.serviceWorker.getRegistration():null}catch(e){}
+  const seguro=location.protocol==='https:'||['localhost','127.0.0.1'].includes(location.hostname),v=x=>x?'✔':'✘';
+  t.textContent=[
+    v(seguro)+' Endereço seguro (https)',
+    v(m)+' manifest.webmanifest encontrado',
+    v(s)+' sw.js encontrado'+(s?'':' (no GitHub o nome precisa estar todo em minúsculas)'),
+    v(reg)+' service worker ativo',
+    v(i1&&i2)+' ícones 192 e 512 encontrados (pasta icons)',
+    v(window._inst)+' o Chrome liberou a instalação',
+    '',
+    (m&&s&&i1&&i2&&seguro)?'Os arquivos estão certos. Abra o menu ⋮ do Chrome e procure "Instalar app". Se você acabou de remover o app, feche o Chrome por completo (tire dos apps recentes) e tente de novo depois de alguns minutos.':'Corrija o item marcado com ✘, envie para o GitHub e recarregue a página.'
+  ].join('\n');
+}
 function extraAjustes(){
   const notifT=()=>{$('#xNotifT').textContent=!('Notification' in window)?'Este navegador não suporta notificações.':Notification.permission==='granted'&&D.notif?'Notificações ativadas.':Notification.permission==='denied'?'Bloqueadas no navegador.':'Desativadas.'};
   $('#xCompacto').checked=!!D.compacto;$('#xCompacto').onchange=e=>{D.compacto=e.target.checked;save();aplicaExtras()};
@@ -246,8 +264,10 @@ function extraAjustes(){
     if(D.notif){D.notif=false;save();return notifT()}
     const p=await Notification.requestPermission();D.notif=p==='granted';save();notifT();
   };
-  $('#xInst').disabled=!window._inst;
-  $('#xInst').onclick=async()=>{if(window._inst){window._inst.prompt();try{await window._inst.userChoice}catch(e){}window._inst=null;$('#xInst').disabled=true}};
+  $('#xInst').onclick=async()=>{
+    if(window._inst){window._inst.prompt();try{await window._inst.userChoice}catch(e){}window._inst=null;return}
+    diagInstala();
+  };
   $('#xInstT').textContent=matchMedia&&matchMedia('(display-mode: standalone)').matches?'O app já está instalado e aberto.':'No Chrome do computador ou do Android o botão acima libera quando o site pode ser instalado. No iPhone: Compartilhar > Adicionar à Tela de Início. Precisa estar em https (GitHub Pages) ou no localhost.';
   $('#xTok').value=D.sync.token||'';$('#xTok').onchange=e=>{D.sync.token=e.target.value.trim();save()};
   $('#xEnv').onclick=nuvemEnvia;$('#xBai').onclick=nuvemBaixa;
