@@ -2,24 +2,34 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14131f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <title>Meu Caderno</title>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&family=Nunito:wght@400;600;800&family=Space+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div id="fx" class="fx off" aria-hidden="true"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 <div id="lock"><div><h2>Entrar</h2><input id="lp" type="password" placeholder="Senha"><button class="main" id="lgo">Entrar</button><span id="lerr"></span></div></div>
 
 <div class="wrap">
 <header>
-  <button class="av" id="avBtn" aria-label="Perfil e molduras"><div class="foto" id="avFoto"></div><img class="frame" id="avFrame" alt=""></button>
+  <button id="menuBtn" aria-label="Abrir menu" aria-expanded="false" aria-controls="menu">☰</button>
+  <button class="av" id="avBtn" aria-label="Abrir perfil"><div class="foto" id="avFoto"></div><img class="frame" id="avFrame" alt=""></button>
   <h1 id="nome"></h1>
   <button id="cfgBtn">Ajustes</button>
 </header>
-<div class="bar" id="tabs"></div>
 <div class="bar" id="cats"></div>
 <main id="main"></main>
 </div>
+
+<nav id="menu" class="menu" aria-label="Menu principal"></nav>
+<div id="menuBg"></div>
 
 <dialog id="dI"></dialog>
 
@@ -37,6 +47,23 @@
     <label>Texto personalizado<br><input type="color" id="tc"></label>
     <label>Tamanho dos cards<br><input type="range" id="tam" min="110" max="230"></label>
   </div>
+  <h3>Tema animado</h3>
+  <div class="row"><label style="flex:none"><input type="checkbox" id="anOn"> Ativar tema animado (substitui o fundo normal)</label></div>
+  <div class="row">
+    <label>Animação<br><select id="anTipo"><option value="fluxo">Gradiente em movimento</option><option value="giro">Gradiente girando</option><option value="aurora">Aurora (manchas de cor flutuando)</option><option value="pulso">Pulso (troca suave de cor)</option><option value="matiz">Ciclo de cores (arco-íris)</option></select></label>
+    <label>Quantidade de cores<br><select id="anN"><option value="2">2 cores</option><option value="3">3 cores</option></select></label>
+  </div>
+  <div class="row">
+    <label>Cor 1 (base)<br><input type="color" id="anA"></label>
+    <label>Cor 2<br><input type="color" id="anB"></label>
+    <label>Cor 3<br><input type="color" id="anC"></label>
+  </div>
+  <div class="row">
+    <label>Velocidade <span id="anVelT" class="msg"></span><br><input type="range" id="anVel" min="1" max="10"></label>
+    <label>Direção (ângulo)<br><input type="range" id="anAng" min="0" max="360"></label>
+  </div>
+  <div class="row" id="anPresets"></div>
+  <p class="msg" id="anNota"></p>
   <div class="row"><input id="nomeIn" placeholder="Nome do site"><button id="nomeOk">Salvar nome</button></div>
   <h3>Listas</h3>
   <div id="catList"></div>
@@ -45,23 +72,34 @@
   <p class="msg">A senha fica só neste navegador. Ela esconde a tela, mas não é segurança forte.</p>
   <h3>Armazenamento</h3>
   <div class="row"><span class="msg" id="uso" style="align-self:center"></span><button id="limpa">Liberar espaço</button></div>
+  <h3>Aparência extra</h3>
+  <div class="row">
+    <label style="flex:none"><input type="checkbox" id="xCompacto"> Modo compacto</label>
+    <label style="flex:none"><input type="checkbox" id="xBrilho"> Brilho na moldura</label>
+    <label>Fonte<br><select id="xFonte"><option value="padrao">Bricolage (padrão)</option><option value="nunito">Nunito (arredondada)</option><option value="grotesk">Space Grotesk</option><option value="sistema">Sistema</option><option value="serifa">Serifada</option><option value="mono">Monoespaçada</option></select></label>
+  </div>
+  <div class="row"><label style="flex:none"><input type="checkbox" id="xLivre"> Liberar todas as molduras (ignorar as conquistas)</label></div>
+  <h3>Lembretes</h3>
+  <div class="row"><button id="xNotif">Ativar notificações</button><span class="msg" id="xNotifT" style="align-self:center"></span></div>
+  <p class="msg">Os avisos das tarefas com horário aparecem enquanto o site ou o app estiver aberto.</p>
+  <h3>Instalar como app</h3>
+  <div class="row"><button id="xInst" disabled>Instalar app</button></div>
+  <p class="msg" id="xInstT"></p>
   <h3>Backup</h3>
   <div class="row"><button id="exp">Exportar dados</button><button id="impB">Importar dados</button><input type="file" id="impF" accept=".json" hidden></div>
+  <div class="row"><label>Lembrar de fazer backup<br><select id="xBk"><option value="0">Nunca</option><option value="7">A cada 7 dias</option><option value="14">A cada 14 dias</option><option value="30">A cada 30 dias</option></select></label></div>
+  <h3>Sincronizar entre aparelhos (GitHub)</h3>
+  <div class="row"><input id="xTok" type="password" placeholder="Token do GitHub (permissão: gist)" autocomplete="off"></div>
+  <div class="row"><button id="xEnv">Enviar para a nuvem</button><button id="xBai">Baixar da nuvem</button></div>
+  <p class="msg" id="xSyncT"></p>
+  <p class="msg">Para criar o token: GitHub > Settings > Developer settings > Personal access tokens (classic) > Generate new token, marcando só "gist". Os dados vão para um gist privado seu, e o token fica só neste navegador.</p>
   <div class="row"><button id="fechaCfg" class="main">Fechar</button></div>
 </dialog>
 
-<dialog id="dAv">
-  <h3 style="margin-top:0">Perfil</h3>
-  <div class="row"><input id="avUrl" placeholder="URL da foto de perfil"><button id="avSet">Usar foto</button></div>
-  <h3>Molduras</h3>
-  <div class="frames" id="frames"></div>
-  <div class="row" style="margin-top:10px"><button id="frNone">Sem moldura</button></div>
-  <p class="msg">Para ter mais molduras, coloque o PNG na pasta molduras e escreva o nome em molduras/lista.js.</p>
-  <div class="row"><button id="fechaAv" class="main">Fechar</button></div>
-</dialog>
 
-<script src="molduras/lista.js"></script>
-<script src="capas/lista.js"></script>
-<script src="script.js"></script>
+<script defer src="molduras/lista.js"></script>
+<script defer src="capas/lista.js"></script>
+<script defer src="script.js"></script>
+<script defer src="recursos.js"></script>
 </body>
 </html>
