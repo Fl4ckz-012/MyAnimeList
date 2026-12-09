@@ -40,7 +40,9 @@ function load(salvo){
   d.tema.anim=Object.assign({on:false,tipo:'fluxo',a:'#050507',b:'#7b2ff7',c:'#00c6ff',n:2,vel:4,ang:135},d.tema.anim||{});
   d.perfil=Object.assign({nome:'',bio:''},d.perfil||{});
   if(!d.desde)d.desde=new Date().toISOString().slice(0,10);
-  if(!['lib','tar','cap','perfil'].includes(d.tab))d.tab='lib';
+  d=Object.assign({desb:[],feitas:0,bk:null,bkDias:14,compacto:false,fonte:'padrao',brilho:true,livre:false,notif:false,sync:{token:'',gist:'',ts:''}},d);
+  d.itens.forEach(i=>{if(i.link&&!i.links)i.links=[{n:'Assistir',u:i.link}]});
+  if(!['lib','tar','cap','perfil','desc','cal'].includes(d.tab))d.tab='lib';
   d.frames=[];
   if(d.moldura&&!listaMoldurasSrc().includes(d.moldura))d.moldura='';
   return d;
@@ -160,19 +162,22 @@ let V={mode:'home',st:'todos',q:'',ord:'recente',tf:'pend'};
 function cabeca(){$('#nome').textContent=D.nome;document.title=D.nome;$('#nomeIn').value=D.nome}
 function render(){
   $('#cats').innerHTML=D.tab==='lib'?D.cats.map(c=>`<button class="${c.id===D.cat?'on':''}" data-c="${c.id}">${esc(c.nome)}</button>`).join('')+'<button data-c="+">＋ Lista</button>':'';
-  D.tab==='lib'?lib():D.tab==='tar'?tar():D.tab==='cap'?capasTab():perfil();
+  if(typeof checaConquistas==='function')checaConquistas();
+  D.tab==='lib'?lib():D.tab==='tar'?tar():D.tab==='cap'?capasTab():D.tab==='desc'?descobrir():D.tab==='cal'?calendario():perfil();
   menu();
 }
-function ir(t){D.tab=t;V.mode='home';V.q='';save();render();window.scrollTo(0,0)}
+function ir(t){D.tab=t;V.mode='home';V.q='';save();render();const m=$('#main');m.classList.remove('fade');void m.offsetWidth;m.classList.add('fade');window.scrollTo(0,0)}
 
 /* ---------- menu lateral ---------- */
 function abreMenu(){$('#menu').classList.add('open');$('#menuBg').classList.add('show');$('#menuBtn').setAttribute('aria-expanded','true')}
 function fechaMenu(){$('#menu').classList.remove('open');$('#menuBg').classList.remove('show');$('#menuBtn').setAttribute('aria-expanded','false')}
+const ICON={perfil:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',lib:'<rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="16" rx="1"/><path d="M17 5l4 1-3 15-4-1z"/>',desc:'<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',tar:'<path d="M4 6l2 2 3-3M4 14l2 2 3-3M12 7h9M12 15h9"/>',cap:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/>',cfg:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'};
+const ic=k=>`<span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg></span>`;
 function menu(){
-  const it=[['perfil','Perfil'],['lib','Biblioteca'],['tar','Tarefas'],['cap','Capas']];
+  const it=[['perfil','Perfil'],['lib','Biblioteca'],['desc','Descobrir'],['cal','Calendário'],['tar','Tarefas'],['cap','Capas']];
   $('#menu').innerHTML=`<div class="menu-user" data-go="perfil" role="button" tabindex="0">${avatarHtml('sm')}<div><b>${esc(nomeUser())}</b><br><small class="msg">${esc(D.nome)}</small></div></div>`
-    +it.map(([k,t])=>`<button class="menu-it ${D.tab===k?'on':''}" data-go="${k}">${t}</button>`).join('')
-    +'<button class="menu-it" data-go="cfg">Ajustes</button>';
+    +it.map(([k,t])=>`<button class="menu-it ${D.tab===k?'on':''}" data-go="${k}">${ic(k)}${t}</button>`).join('')
+    +`<button class="menu-it" data-go="cfg">${ic('cfg')}Ajustes</button>`;
 }
 $('#menu').onclick=e=>{const b=e.target.closest('[data-go]');if(!b)return;const g=b.dataset.go;fechaMenu();if(g==='cfg')abreCfg();else ir(g)};
 $('#menuBtn').onclick=()=>$('#menu').classList.contains('open')?fechaMenu():abreMenu();
@@ -186,6 +191,44 @@ $('#cats').onclick=e=>{
   V={...V,mode:'home',st:'todos',q:''};save();render();
 };
 
+const linksDe=i=>(i.links&&i.links.length?i.links:(i.link?[{n:'Assistir',u:i.link}]:[])).filter(l=>l&&l.u);
+const moldBloq=s=>typeof molduraBloq==='function'?molduraBloq(s):null;
+const reqT=id=>typeof reqTexto==='function'?reqTexto(id):id;
+const selF=(id,ph,l,v,fmt=x=>x)=>`<select id="${id}" style="width:auto"><option value="">${ph}</option>${l.map(x=>`<option value="${esc(x)}" ${String(v||'')===String(x)?'selected':''}>${esc(fmt(x))}</option>`).join('')}</select>`;
+function toast(msg){const c=$('#toast');if(!c)return;const d=document.createElement('div');d.className='t';d.textContent=msg;c.appendChild(d);setTimeout(()=>d.remove(),3400)}
+function fmtProx(at){const d=new Date(at*1000),ms=d-Date.now();const dd=Math.floor(ms/864e5),hh=Math.floor(ms%864e5/36e5),mm=Math.floor(ms%36e5/6e4);const q=ms<0?'já saiu':dd>0?`em ${dd}d ${hh}h`:hh>0?`em ${hh}h ${mm}min`:`em ${mm}min`;return d.toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+' ('+q+')'}
+function maisUm(id){
+  const i=D.itens.find(x=>x.id===id);if(!i)return;
+  const eps=+i.eps||0,ant=i.status;let ep=(+i.ep||0)+1;if(eps&&ep>eps)ep=eps;
+  i.ep=String(ep);i.atual=Date.now();
+  if(i.status==='nao')i.status='and';
+  if(eps&&ep>=eps)i.status='ja';
+  if(i.status!==ant)(i.hist=i.hist||[]).push({s:i.status,d:hoje()});
+  save();render();
+  toast(i.titulo+': episódio '+ep+(i.status==='ja'?' (concluído!)':''));
+}
+function continuar(all){
+  const i=all.filter(x=>x.status==='and').sort((a,b)=>(b.atual||0)-(a.atual||0))[0];if(!i)return '';
+  const eps=+i.eps||0,ep=+i.ep||0,lk=linksDe(i)[0],bg=imgUrl(i.banner)||imgUrl(i.capa);
+  return `<div class="cont" style="${cu(bg)}"><div class="cont-grad"></div><div class="cont-body"><small class="msg">Continuar assistindo</small><h2>${esc(i.titulo)}</h2><p class="msg" style="margin:0 0 6px">${ep?`Episódio ${ep}${eps?' de '+eps:''}`:'Ainda no começo'}${i.prox&&i.prox.at*1000>Date.now()?` · próximo: ep. ${i.prox.ep}, ${esc(fmtProx(i.prox.at))}`:''}</p>${eps?`<div class="pg"><i style="width:${Math.min(100,ep/eps*100)}%"></i></div>`:''}<div class="row" style="margin:12px 0 0"><button class="main" data-p="${i.id}">+1 episódio</button>${lk?`<a class="hero-link" href="${esc(normalizaLink(lk.u))}" target="_blank" rel="noopener noreferrer" style="flex:none">▶ ${esc(lk.n)}</a>`:''}<button data-id="${i.id}">Detalhes</button></div></div></div>`;
+}
+function proxData(t){
+  const n=new Date((t.d||new Date().toISOString().slice(0,10))+'T12:00:00'),h0=new Date();h0.setHours(12,0,0,0);
+  do{if(t.r==='dia')n.setDate(n.getDate()+1);else if(t.r==='sem')n.setDate(n.getDate()+7);else n.setMonth(n.getMonth()+1)}while(n<=h0);
+  return n.toISOString().slice(0,10);
+}
+function tarCheck(id,marcado){
+  const t=D.tarefas.find(x=>x.id===id);if(!t)return;
+  if(marcado)D.feitas=(D.feitas||0)+1;
+  if(marcado&&t.r){t.d=proxData(t);t.ok=false;t.nt='';toast('Feito! Próxima vez: '+t.d.split('-').reverse().join('/'))}
+  else t.ok=marcado;
+  save();tar();if(typeof checaConquistas==='function')checaConquistas();
+}
+function exportar(){
+  D.bk=new Date().toISOString();save();
+  const p={...D};delete p.sync;
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(p)],{type:'application/json'}));a.download='meu-caderno-backup.json';a.click();
+}
 function capasTab(){
   const l=capas();
   $('#main').innerHTML=l.length
@@ -218,7 +261,7 @@ function perfil(){
     <label class="msg">Tamanho da foto dentro da moldura<br><input type="range" id="pIns" min="0" max="26" value="${D.ins}" style="width:100%"></label>
     <h3>Moldura</h3>
     ${cats.length?`<div class="bar" id="pCats"><button data-mc="todas" class="${mc==='todas'?'on':''}">Todas (${todas.length})</button>${cats.map(c=>`<button data-mc="${esc(c)}" class="${mc===c?'on':''}">${esc(c)} (${todas.filter(x=>x.cat===c).length})</button>`).join('')}</div>`:''}
-    <div class="frames" id="pFrames">${vis.map((x,i)=>`<button class="fr ${x.src===D.moldura?'on':''}" data-src="${esc(x.src)}" title="${esc(decodeURIComponent(x.src.split('/').pop()))}" aria-label="Moldura ${i+1}"><img src="${esc(x.src)}" alt="Moldura ${i+1}" ${semImg}></button>`).join('')||`<span class="msg">${todas.length?'Nenhuma moldura nesta categoria ainda.':avisoMoldura()}</span>`}</div>
+    <div class="frames" id="pFrames">${vis.map((x,i)=>`<button class="fr ${x.src===D.moldura?'on':''}${moldBloq(x.src)?' lock':''}" data-src="${esc(x.src)}" title="${esc(decodeURIComponent(x.src.split('/').pop()))}${moldBloq(x.src)?' — bloqueada: '+esc(reqT(moldBloq(x.src))):''}" aria-label="Moldura ${i+1}"><img src="${esc(x.src)}" alt="Moldura ${i+1}" ${semImg}></button>`).join('')||`<span class="msg">${todas.length?'Nenhuma moldura nesta categoria ainda.':avisoMoldura()}</span>`}</div>
     <div class="row" style="margin-top:8px"><button id="pSemMol">Sem moldura</button></div>
     <p class="msg">Mais molduras: ponha o PNG na pasta molduras e escreva o nome em molduras/lista.js.</p>
   </div>
@@ -232,18 +275,23 @@ function perfil(){
     ${st(top?`${top.i.titulo} (${top.n})`:'–','Mais bem avaliado',1)}
     ${st(it.slice(0,3).map(i=>i.titulo).join(', ')||'–','Adicionados recentemente',1)}
     ${st(an.on?'Animado: '+AN_TIPOS[an.tipo]:'Cores fixas','Tema atual',1)}
-  </div>`;
+    ${typeof tempoTile==='function'?tempoTile():''}
+  </div>${typeof conquistasHtml==='function'?conquistasHtml()+graficosHtml():''}`;
   $('#pSalva').onclick=()=>{D.perfil.nome=$('#pNome').value.trim();D.perfil.bio=$('#pBio').value.trim();save();render()};
   $('#pFoto').onclick=async()=>{const u=$('#pUrl').value.trim();if(!u)return;D.avatar=await salvaImg(u);save();avatar();render()};
   $('#pSemFoto').onclick=()=>{D.avatar='';save();avatar();render()};
   $('#pIns').oninput=()=>{D.ins=+$('#pIns').value;save();avatar()};
   $('#pSemMol').onclick=()=>{D.moldura='';save();avatar();render()};
-  $('#pFrames').onclick=e=>{const b=e.target.closest('[data-src]');if(b){D.moldura=b.dataset.src;save();avatar();render()}};
+  $('#pFrames').onclick=e=>{const b=e.target.closest('[data-src]');if(b){if(moldBloq(b.dataset.src)){toast('Moldura bloqueada: '+reqT(moldBloq(b.dataset.src)));return}D.moldura=b.dataset.src;save();avatar();render()}};
   if($('#pCats'))$('#pCats').onclick=e=>{const b=e.target.closest('[data-mc]');if(b){V.molCat=b.dataset.mc;render()}};
 }
 function card(i){
-  const pg=i.status==='and'&&+i.eps?`<div class="pg"><i style="width:${Math.min(100,(+i.ep||0)/i.eps*100)}%"></i></div>`:'';
-  return `<button class="card" data-id="${i.id}"><div class="cv" style="${cu(i.capa)}">${i.capa?'':'Sem capa'}${i.nota!==''&&i.nota!=null?`<span class="bd">★ ${esc(i.nota)}</span>`:''}${i.fav?'<span class="fv">♥</span>':''}</div><div class="tt">${esc(i.titulo)}</div>${pg}</button>`;
+  const eps=+i.eps||0,ep=+i.ep||0;
+  const pg=i.status==='and'&&eps?`<div class="pg"><i style="width:${Math.min(100,ep/eps*100)}%"></i></div>`:'';
+  const mais=i.status!=='ja'?`<button class="plus" data-p="${i.id}" aria-label="Mais um episódio" title="+1 episódio">+1</button>`:'';
+  const epT=i.status==='and'&&ep?`<span class="epb">Ep ${ep}${eps?'/'+eps:''}</span>`:'';
+  const nota=i.nota!==''&&i.nota!=null?`<span class="bd">★ ${esc(i.nota)}</span>`:'';
+  return `<div class="card" role="button" tabindex="0" data-id="${i.id}"><div class="cv" style="${cu(i.capa)}">${i.capa?'':'Sem capa'}${nota}${i.fav?'<span class="fv">♥</span>':''}${epT}${mais}</div><div class="tt">${esc(i.titulo)}</div>${pg}</div>`;
 }
 function lib(){
   const cat=D.cats.find(c=>c.id===D.cat)||D.cats[0];D.cat=cat.id;
@@ -255,18 +303,23 @@ function lib(){
   <p class="msg">${all.length} itens · ${n('and')} em andamento · ${n('nao')} para ver · ${n('ja')} concluídos · nota média ${media}</p>`;
   if(!all.length)h+=`<div class="empty">Esta lista está vazia. Clique em Adicionar${cat.api?' e busque pelo nome do anime':''}.</div>`;
   else if(V.mode==='all'||V.q){
-    let l=all.filter(i=>(V.st==='todos'||V.st==='fav'&&i.fav||i.status===V.st)&&(!V.q||i.titulo.toLowerCase().includes(V.q.toLowerCase())));
+    const gens=[...new Set(all.flatMap(i=>i.gen||[]))].sort(),anos=[...new Set(all.map(i=>(String(i.ano||'').match(/\d{4}/)||[''])[0]).filter(Boolean))].sort().reverse();
+    let l=all.filter(i=>(V.st==='todos'||V.st==='fav'&&i.fav||i.status===V.st)&&(!V.q||i.titulo.toLowerCase().includes(V.q.toLowerCase()))&&(!V.gen||(i.gen||[]).includes(V.gen))&&(!V.ano||String(i.ano||'').includes(V.ano))&&(!V.min||(parseFloat(i.nota)||0)>=+V.min));
     if(V.ord==='titulo')l=l.slice().sort((a,b)=>a.titulo.localeCompare(b.titulo));
     if(V.ord==='nota')l=l.slice().sort((a,b)=>(parseFloat(b.nota)||0)-(parseFloat(a.nota)||0));
-    h+=`<div class="bar">${[['todos','Todos'],['and','Em andamento'],['nao','Não assistido'],['ja','Já assistido'],['fav','Favoritos']].map(([k,t])=>`<button data-st="${k}" class="${V.st===k?'on':''}">${t}</button>`).join('')}<select id="ord" style="width:auto"><option value="recente">Mais recentes</option><option value="titulo" ${V.ord==='titulo'?'selected':''}>A–Z</option><option value="nota" ${V.ord==='nota'?'selected':''}>Maior nota</option></select></div>
+    h+=`<div class="bar">${[['todos','Todos'],['and','Em andamento'],['nao','Não assistido'],['ja','Já assistido'],['fav','Favoritos']].map(([k,t])=>`<button data-st="${k}" class="${V.st===k?'on':''}">${t}</button>`).join('')}<select id="ord" style="width:auto"><option value="recente">Mais recentes</option><option value="titulo" ${V.ord==='titulo'?'selected':''}>A–Z</option><option value="nota" ${V.ord==='nota'?'selected':''}>Maior nota</option></select>${selF('fGen','Todos os gêneros',gens,V.gen)}${selF('fAno','Todos os anos',anos,V.ano)}${selF('fMin','Qualquer nota',['6','7','8','9'],V.min,x=>x+'+')}</div>
     <div class="grid">${l.map(card).join('')||'<div class="empty" style="grid-column:1/-1">Nenhum resultado.</div>'}</div>`;
   }else{
+    h+=(typeof backupAviso==='function'?backupAviso():'')+continuar(all);
     const rail=(t,l,st)=>l.length?`<div class="sec"><h2>${t}</h2><button class="more" data-more="${st}">Ver mais</button></div><div class="rail">${l.map(card).join('')}</div>`:'';
     h+=rail('Em andamento',all.filter(i=>i.status==='and'),'and')+rail('Favoritos',all.filter(i=>i.fav),'fav')+rail('Não assistido',all.filter(i=>i.status==='nao'),'nao')+rail('Já assistido',all.filter(i=>i.status==='ja'),'ja');
   }
   $('#main').innerHTML=h;
 }
 $('#main').onclick=e=>{
+  const pl=e.target.closest('[data-p]');if(pl)return maisUm(pl.dataset.p);
+  const bk=e.target.closest('[data-bk]');if(bk)return backupAcao(bk.dataset.bk);
+  if(typeof extrasClick==='function'&&extrasClick(e))return;
   const c=e.target.closest('[data-id]'),m=e.target.closest('[data-more]'),s=e.target.closest('[data-st]');
   if(c)return abre(c.dataset.id);
   if(m){V.mode='all';V.st=m.dataset.more;return lib()}
@@ -275,13 +328,14 @@ $('#main').onclick=e=>{
   if(e.target.id==='vall'){V.mode=V.mode==='all'?'home':'all';V.st='todos';V.q='';return lib()}
   if(e.target.id==='rnd'){const l=D.itens.filter(i=>i.cat===D.cat&&i.status==='nao');return l.length?abre(l[Math.floor(Math.random()*l.length)].id):alert('Nada em "Não assistido" para sortear.')}
   const x=e.target.closest('[data-x]'),k=e.target.closest('[data-k]');
-  if(k){const t=D.tarefas.find(t=>t.id===k.dataset.k);t.ok=k.checked;save();tar()}
+  if(k)return tarCheck(k.dataset.k,k.checked);
   if(x){D.tarefas=D.tarefas.filter(t=>t.id!==x.dataset.x);save();tar()}
   const f=e.target.closest('[data-tf]');if(f){V.tf=f.dataset.tf;tar()}
   if(e.target.id==='tAdd')addTar();
 };
 $('#main').oninput=e=>{if(e.target.id==='q'){V.q=e.target.value;const p=e.target.selectionStart;lib();const q=$('#q');q.focus();q.setSelectionRange(p,p)}};
-$('#main').onchange=e=>{if(e.target.id==='ord'){V.ord=e.target.value;lib()}};
+$('#main').onchange=e=>{const m={ord:'ord',fGen:'gen',fAno:'ano',fMin:'min'};if(m[e.target.id]){V[m[e.target.id]]=e.target.value;lib()}};
+$('#main').onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('card')){e.preventDefault();e.target.click()}};
 
 /* ---------- item: detalhes, edição e busca (AniList + Jikan) ---------- */
 const trad=s=>({'Finished Airing':'Completo','Currently Airing':'Em exibição','Not yet aired':'Ainda não lançado','FINISHED':'Completo','RELEASING':'Em exibição','NOT_YET_RELEASED':'Ainda não lançado'}[s]||s||'');
@@ -298,6 +352,10 @@ async function buscarAniList(q){
   const query=`query ($search: String) {
     Page(perPage: 5) {
       media(search: $search, type: ANIME) {
+        id
+        genres
+        duration
+        nextAiringEpisode { airingAt episode }
         title { romaji english native }
         coverImage { large medium }
         bannerImage
@@ -325,7 +383,8 @@ async function buscarAniList(q){
     sit:trad(a.status),
     eps:a.episodes||'',
     nota:a.meanScore!=null?(a.meanScore/10).toFixed(1):'',
-    sin:limpaHtml(a.description)
+    sin:limpaHtml(a.description),
+    aid:a.id,gen:a.genres||[],dur:a.duration||'',prox:a.nextAiringEpisode?{ep:a.nextAiringEpisode.episode,at:a.nextAiringEpisode.airingAt}:null
   }));
 }
 
@@ -341,17 +400,18 @@ async function buscarJikan(q){
     sit:trad(a.status),
     eps:a.episodes||'',
     nota:a.score||'',
-    sin:a.synopsis||''
+    sin:a.synopsis||'',
+    aid:'',gen:(a.genres||[]).map(g=>g.name),dur:parseInt(a.duration)||'',prox:null
   }));
 }
 
 function abre(id){
   const it=id?D.itens.find(x=>x.id===id):{status:'nao'};
   const cat=D.cats.find(c=>c.id===D.cat);
-  let capaSel=it.capa||'',bannerSel=it.banner||'';
+  let capaSel=it.capa||'',bannerSel=it.banner||'',aidSel=it.aid||'',durSel=it.dur||'',proxSel=it.prox||null,linksSel=linksDe(it).map(l=>({...l}));
   const bgUrl=imgUrl(it.banner)||imgUrl(it.capa)||'';
   const capaUrl=imgUrl(it.capa)||'';
-  const linkUrl=normalizaLink(it.link);
+  const lks=linksDe(it);
   const buscaAssistir='https://www.google.com/search?q='+encodeURIComponent((it.titulo||'')+' assistir online');
   const hero=id?`<div class="hero ${bgUrl?'has-bg':''}">
     ${bgUrl?`<img class="hero-img" src="${esc(bgUrl)}" alt="" onerror="this.style.display='none'"><div class="hero-grad"></div>`:''}
@@ -366,14 +426,11 @@ function abre(id){
             ${it.sit?`<span class="pill">${esc(it.sit)}</span>`:''}
             ${it.nota!==''&&it.nota!=null?`<span class="pill star">★ ${esc(it.nota)}</span>`:''}
             ${+it.eps?`<span class="pill">${esc(it.ep||0)}/${esc(it.eps)} eps</span>`:''}
+            ${(it.gen||[]).slice(0,4).map(g=>`<span class="pill">${esc(g)}</span>`).join('')}
+            ${it.prox&&it.prox.at*1000>Date.now()?`<span class="pill">Ep ${it.prox.ep}: ${esc(fmtProx(it.prox.at))}</span>`:''}
           </div>
           <p class="hero-sin">${esc(it.sin||'Sem resumo.')}</p>
-          <p style="margin:12px 0 0;display:flex;gap:8px;flex-wrap:wrap">
-            ${linkUrl
-              ? `<a href="${esc(linkUrl)}" target="_blank" rel="noopener noreferrer" class="hero-link">▶ Onde assistir / Abrir link</a>`
-              : `<a href="${esc(buscaAssistir)}" target="_blank" rel="noopener noreferrer" class="hero-link">🔍 Onde assistir</a>`
-            }
-          </p>
+          <p style="margin:12px 0 0;display:flex;gap:8px;flex-wrap:wrap">${it.status!=='ja'?'<button type="button" id="hPlus" class="main">+1 episódio</button>':''}${lks.length?lks.map(l=>`<a href="${esc(normalizaLink(l.u))}" target="_blank" rel="noopener noreferrer" class="hero-link">▶ ${esc(l.n)}</a>`).join(''):`<a href="${esc(buscaAssistir)}" target="_blank" rel="noopener noreferrer" class="hero-link">🔍 Onde assistir</a>`}</p>
         </div>
       </div>
       ${it.obs?`<div class="hero-box"><b>Minhas anotações</b><p>${esc(it.obs)}</p></div>`:''}
@@ -386,7 +443,8 @@ function abre(id){
     <div class="row"><input id="fA" placeholder="Lançamento / ano" value="${esc(it.ano)}"><input id="fSit" placeholder="Situação" value="${esc(it.sit)}"></div>
     <div class="row" style="align-items:center"><div id="capaPrev" class="big" style="flex:none;min-width:0;width:64px"></div><button type="button" id="capaBtn">Escolher capa da pasta</button><button type="button" id="capaNo">Remover capa</button></div>
     <div class="capas-sel" id="capaGal" hidden></div>
-    <div class="row"><input id="fL" placeholder="Link (onde assistir)" value="${esc(it.link)}"></div>
+    <div class="row"><input id="fG" placeholder="Gêneros (separe por vírgula)" value="${esc((it.gen||[]).join(', '))}"><input id="fDur" type="number" min="1" placeholder="Min. por episódio" value="${esc(it.dur)}"></div>
+    <p class="msg" style="margin:6px 0 4px">Links de onde assistir (quantos quiser)</p><div id="lkList"></div><button type="button" id="lkAdd">＋ Adicionar link</button>
     <textarea id="fSin" rows="3" placeholder="Resumo">${esc(it.sin)}</textarea>
     <textarea id="fO" rows="2" placeholder="Minhas anotações" style="margin-top:8px">${esc(it.obs)}</textarea></details>
   ${id&&it.hist?`<ul class="hist">${it.hist.slice().reverse().map(h=>`<li>${h.d}: ${ST[h.s]}</li>`).join('')}</ul>`:''}
@@ -404,6 +462,12 @@ function abre(id){
   };
   $('#capaGal').onclick=e=>{const b=e.target.closest('[data-cap]');if(!b)return;capaSel=b.dataset.cap;prev();$('#capaGal').hidden=true};
   $('#capaNo').onclick=()=>{capaSel='';prev()};
+  const lkDraw=()=>{$('#lkList').innerHTML=linksSel.map((l,i)=>`<div class="row lk"><input class="lkn" placeholder="Nome (ex.: Crunchyroll)" value="${esc(l.n)}"><input class="lku" placeholder="Endereço do link" value="${esc(l.u)}"><button type="button" data-lr="${i}" aria-label="Remover link">✕</button></div>`).join('')};
+  const lkSync=()=>{document.querySelectorAll('#lkList .lk').forEach((r,i)=>{linksSel[i]={n:r.querySelector('.lkn').value,u:r.querySelector('.lku').value}})};
+  lkDraw();
+  $('#lkAdd').onclick=()=>{lkSync();linksSel.push({n:'',u:''});lkDraw()};
+  $('#lkList').onclick=e=>{const b=e.target.closest('[data-lr]');if(b){lkSync();linksSel.splice(+b.dataset.lr,1);lkDraw()}};
+  if($('#hPlus'))$('#hPlus').onclick=()=>{maisUm(id);abre(id)};
   if($('#fbusca')){
     $('#fq').onkeydown=e=>{if(e.key==='Enter')$('#fbusca').click()};
     $('#fbusca').onclick=async()=>{
@@ -424,7 +488,7 @@ function abre(id){
       }
     };
     $('#fres').onclick=e=>{const r=e.target.closest('[data-r]');if(!r)return;const a=window._res[r.dataset.r];
-      $('#fT').value=a.titulo||'';if(!String(capaSel).startsWith('capas/'))capaSel=a.capa||'';bannerSel=a.banner||'';prev();
+      $('#fT').value=a.titulo||'';if(!String(capaSel).startsWith('capas/'))capaSel=a.capa||'';bannerSel=a.banner||'';aidSel=a.aid||'';durSel=a.dur||'';proxSel=a.prox||null;$('#fG').value=(a.gen||[]).join(', ');$('#fDur').value=a.dur||'';prev();
       $('#fA').value=a.ano||'';$('#fSit').value=a.sit||'';$('#fSin').value=a.sin||'';
       $('#fN').value=a.nota||'';$('#fEs').value=a.eps||'';$('#fres').innerHTML='<p class="msg">Dados e fundo preenchidos. Confira e salve.</p>'};
   }
@@ -432,10 +496,11 @@ function abre(id){
     const t=$('#fT').value.trim();if(!t)return alert('Digite um título.');
     const st=$('#fS').value;
     const capa=capaSel,banner=bannerSel;
-    const link=normalizaLink($('#fL').value);
-    const dados={titulo:t,status:st,nota:$('#fN').value,ep:$('#fE').value,eps:$('#fEs').value,ano:$('#fA').value.trim(),sit:$('#fSit').value.trim(),capa,banner,link,sin:$('#fSin').value.trim(),obs:$('#fO').value.trim()};
+    lkSync();const links=linksSel.map(l=>({n:l.n.trim()||'Assistir',u:normalizaLink(l.u)})).filter(l=>l.u);
+    const gen=$('#fG').value.split(',').map(x=>x.trim()).filter(Boolean);
+    const dados={titulo:t,status:st,nota:$('#fN').value,ep:$('#fE').value,eps:$('#fEs').value,ano:$('#fA').value.trim(),sit:$('#fSit').value.trim(),capa,banner,links,link:'',gen,aid:aidSel,dur:$('#fDur').value,prox:proxSel,atual:(it.atual&&it.ep===$('#fE').value&&it.status===st)?it.atual:Date.now(),sin:$('#fSin').value.trim(),obs:$('#fO').value.trim()};
     if(id){if(it.status!==st)(it.hist=it.hist||[]).push({s:st,d:hoje()});Object.assign(it,dados)}
-    else D.itens.unshift({id:uid(),cat:D.cat,fav:false,hist:[{s:st,d:hoje()}],...dados});
+    else D.itens.unshift({id:uid(),cat:D.cat,fav:false,add:Date.now(),hist:[{s:st,d:hoje()}],...dados});
     save();$('#dI').close();render();
   };
   if(id){
@@ -447,15 +512,16 @@ function abre(id){
 /* ---------- tarefas ---------- */
 function addTar(){
   const t=$('#tTxt').value.trim();if(!t)return;
-  D.tarefas.unshift({id:uid(),t,d:$('#tData').value,p:+$('#tPri').value,ok:false});save();tar();
+  const r=$('#tRep').value;let d=$('#tData').value;if((r||$('#tHora').value)&&!d)d=new Date().toISOString().slice(0,10);
+  D.tarefas.unshift({id:uid(),t,d,h:$('#tHora').value,r,p:+$('#tPri').value,ok:false});save();tar();
 }
 function tar(){
   const h0=new Date().toISOString().slice(0,10);
   let l=D.tarefas.filter(t=>V.tf==='todas'||(V.tf==='pend'?!t.ok:t.ok));
   l=l.slice().sort((a,b)=>(a.ok-b.ok)||(b.p-a.p)||((a.d||'9')>(b.d||'9')?1:-1));
-  $('#main').innerHTML=`<div class="box"><div class="row"><input id="tTxt" placeholder="Nova tarefa ou lembrete"><input id="tData" type="date"><select id="tPri"><option value="2">Prioridade média</option><option value="3">Alta</option><option value="1">Baixa</option></select><button class="main" id="tAdd">Adicionar</button></div></div>
+  $('#main').innerHTML=`<div class="box"><div class="row"><input id="tTxt" placeholder="Nova tarefa ou lembrete"><input id="tData" type="date"><input id="tHora" type="time" title="Horário do lembrete"><select id="tRep"><option value="">Não repete</option><option value="dia">Todo dia</option><option value="sem">Toda semana</option><option value="mes">Todo mês</option></select><select id="tPri"><option value="2">Prioridade média</option><option value="3">Alta</option><option value="1">Baixa</option></select><button class="main" id="tAdd">Adicionar</button></div></div>
   <div class="bar">${[['pend','Pendentes'],['ok','Feitas'],['todas','Todas']].map(([k,t])=>`<button data-tf="${k}" class="${V.tf===k?'on':''}">${t}</button>`).join('')}</div>
-  <div class="box">${l.length?l.map(t=>`<div class="tk ${t.ok?'ok':''}"><input type="checkbox" data-k="${t.id}" ${t.ok?'checked':''} aria-label="Concluir"><span>${esc(t.t)}${t.d?` <small class="${!t.ok&&t.d<h0?'late':'msg'}">${t.d.split('-').reverse().join('/')}${!t.ok&&t.d<h0?' (atrasada)':''}</small>`:''}</span><span class="pr p${t.p}" style="flex:none">${['','baixa','média','alta'][t.p]}</span><button data-x="${t.id}" aria-label="Excluir">✕</button></div>`).join(''):'<div class="empty">Nada por aqui.</div>'}</div>`;
+  <div class="box">${l.length?l.map(t=>`<div class="tk ${t.ok?'ok':''}"><input type="checkbox" data-k="${t.id}" ${t.ok?'checked':''} aria-label="Concluir"><span>${esc(t.t)}${t.d?` <small class="${!t.ok&&t.d<h0?'late':'msg'}">${t.d.split('-').reverse().join('/')}${t.h?' '+t.h:''}${t.r?' · ↻ '+({dia:'diária',sem:'semanal',mes:'mensal'}[t.r]):''}${!t.ok&&t.d<h0?' (atrasada)':''}</small>`:''}</span><span class="pr p${t.p}" style="flex:none">${['','baixa','média','alta'][t.p]}</span><button data-x="${t.id}" aria-label="Excluir">✕</button></div>`).join(''):'<div class="empty">Nada por aqui.</div>'}</div>`;
   $('#tTxt').onkeydown=e=>{if(e.key==='Enter')addTar()};
 }
 
@@ -487,12 +553,12 @@ function abreCfg(){catList();usoAtual();$('#dCfg').showModal()}
 $('#cfgBtn').onclick=abreCfg;
 $('#limpa').onclick=()=>{limpaEmbutidas();save();usoAtual();render();alert('Pronto.')};
 $('#fechaCfg').onclick=()=>$('#dCfg').close();
-$('#exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(D)],{type:'application/json'}));a.download='meu-caderno-backup.json';a.click()};
+$('#exp').onclick=exportar;
 $('#impB').onclick=()=>$('#impF').click();
 $('#impF').onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].text());Object.assign(D,j);await gravar();location.reload()}catch(x){alert('Arquivo inválido.')}};
 
 /* ---------- início ---------- */
-(async()=>{
+async function boot(){
   idb=await abreDB();
   const salvo=await dbGet('dados');
   D=load(salvo);
@@ -501,5 +567,8 @@ $('#impF').onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].tex
     if(await dbSet(D)){try{localStorage.removeItem(KEY)}catch(e){}}
   }
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
-  aplicaTema();cabeca();avatar();trava();render();
-})();
+  aplicaTema();cabeca();avatar();trava();
+  if(typeof iniciaExtras==='function')iniciaExtras();
+  render();
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
