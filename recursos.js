@@ -191,7 +191,7 @@ async function nuvemEnvia(){
   syncMsg('Enviando…');
   try{
     const p={...D};delete p.sync;
-    const body={description:'Meu Caderno (backup)',files:{'meu-caderno.json':{content:JSON.stringify(p)}}};
+    const body={description:'My AL (backup)',files:{'meu-caderno.json':{content:JSON.stringify(p)}}};
     let r;
     if(D.sync.gist){
       const chk=await fetch(GH+'/'+D.sync.gist,{headers:ghH()});

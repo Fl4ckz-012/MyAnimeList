@@ -34,11 +34,12 @@ function load(salvo){
     itens:(o.animes||[]).map(a=>({id:a.id,cat:'anime',titulo:a.titulo,status:a.status,capa:a.capa,ano:a.ano,sit:a.sit,sin:a.sin,hist:a.hist||[]})),
     tarefas:(o.notas||[]).map(n=>({id:n.id,t:n.t,d:n.d,p:2,ok:n.ok})),tema:o.tema,avatar:o.avatar,frames:o.frames,frame:o.frame,pass:o.pass}}catch(e){}}
   d=d||{};Object.keys(d).forEach(k=>d[k]===undefined&&delete d[k]);
-  d=Object.assign({nome:'Meu Caderno',cats:[{id:'anime',nome:'Animes',api:true},{id:'geral',nome:'Geral'}],itens:[],tarefas:[],avatar:'',frames:[],frame:-1,pass:'',cat:'anime',tam:150,tab:'lib',ins:11},d);
+  d=Object.assign({nome:'My AL',cats:[{id:'anime',nome:'Animes',api:true},{id:'geral',nome:'Geral'}],itens:[],tarefas:[],avatar:'',frames:[],frame:-1,pass:'',cat:'anime',tam:150,tab:'lib',ins:11},d);
   d.tema=Object.assign({c1:'#14131f',c2:'#2a2550',ang:150,g:true,acc:'#e5383b',txt:'auto',tc:'#ffffff'},d.tema||{});
   /* molduras: guarda só o caminho; descarta as antigas embutidas (pesadas) */
   d.tema.anim=Object.assign({on:false,tipo:'fluxo',a:'#050507',b:'#7b2ff7',c:'#00c6ff',n:2,vel:4,ang:135},d.tema.anim||{});
   d.perfil=Object.assign({nome:'',bio:''},d.perfil||{});
+  if(d.nome==='Meu Caderno')d.nome='My AL';
   if(!d.desde)d.desde=new Date().toISOString().slice(0,10);
   d=Object.assign({desb:[],feitas:0,bk:null,bkDias:14,compacto:false,fonte:'padrao',brilho:true,livre:false,notif:false,sync:{token:'',gist:'',ts:''}},d);
   d.itens.forEach(i=>{if(i.link&&!i.links)i.links=[{n:'Assistir',u:i.link}]});
@@ -118,7 +119,7 @@ $('#gOn').oninput=()=>{D.tema.g=$('#gOn').checked;save();aplicaTema()};
 $('#gAng').oninput=()=>{D.tema.ang=+$('#gAng').value;save();aplicaTema()};
 $('#txt').onchange=()=>{D.tema.txt=$('#txt').value;save();aplicaTema()};
 $('#tam').oninput=()=>{D.tam=+$('#tam').value;save();aplicaTema()};
-$('#nomeOk').onclick=()=>{D.nome=$('#nomeIn').value.trim()||'Meu Caderno';save();cabeca()};
+$('#nomeOk').onclick=()=>{D.nome=$('#nomeIn').value.trim()||'My AL';save();cabeca()};
 /* ---------- tema animado ---------- */
 const AN_TIPOS={fluxo:'Gradiente em movimento',giro:'Gradiente girando',aurora:'Aurora',pulso:'Pulso',matiz:'Ciclo de cores'};
 const AN_PRE=[['Preto + roxo','#050507','#7b2ff7','#7b2ff7',2],['Preto + azul','#03050a','#0072ff','#0072ff',2],['Preto + vermelho','#080303','#e5383b','#e5383b',2],['Preto + verde','#030806','#16c784','#16c784',2],['Neon','#0b0014','#ff2bd6','#00e5ff',3],['Pôr do sol','#1a0b2e','#ff5e62','#ffc371',3],['Oceano','#021226','#0077b6','#00f5d4',3]];
@@ -227,7 +228,7 @@ function tarCheck(id,marcado){
 function exportar(){
   D.bk=new Date().toISOString();save();
   const p={...D};delete p.sync;
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(p)],{type:'application/json'}));a.download='meu-caderno-backup.json';a.click();
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(p)],{type:'application/json'}));a.download='my-al-backup.json';a.click();
 }
 function capasTab(){
   const l=capas();

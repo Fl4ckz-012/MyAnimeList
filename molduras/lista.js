@@ -20,6 +20,7 @@ window.MOLDURAS = {
     'yoriichi.png',
     'mitsuri.png',
     'miku.png',
+    'albedo-a.webp',
   ],
   'Jogos': [
     'gta6.png',
