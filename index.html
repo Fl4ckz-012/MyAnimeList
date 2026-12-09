@@ -2,13 +2,19 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14131f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <title>Meu Caderno</title>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&family=Nunito:wght@400;600;800&family=Space+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div id="fx" class="fx off" aria-hidden="true"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 <div id="lock"><div><h2>Entrar</h2><input id="lp" type="password" placeholder="Senha"><button class="main" id="lgo">Entrar</button><span id="lerr"></span></div></div>
 
 <div class="wrap">
@@ -66,14 +72,34 @@
   <p class="msg">A senha fica só neste navegador. Ela esconde a tela, mas não é segurança forte.</p>
   <h3>Armazenamento</h3>
   <div class="row"><span class="msg" id="uso" style="align-self:center"></span><button id="limpa">Liberar espaço</button></div>
+  <h3>Aparência extra</h3>
+  <div class="row">
+    <label style="flex:none"><input type="checkbox" id="xCompacto"> Modo compacto</label>
+    <label style="flex:none"><input type="checkbox" id="xBrilho"> Brilho na moldura</label>
+    <label>Fonte<br><select id="xFonte"><option value="padrao">Bricolage (padrão)</option><option value="nunito">Nunito (arredondada)</option><option value="grotesk">Space Grotesk</option><option value="sistema">Sistema</option><option value="serifa">Serifada</option><option value="mono">Monoespaçada</option></select></label>
+  </div>
+  <div class="row"><label style="flex:none"><input type="checkbox" id="xLivre"> Liberar todas as molduras (ignorar as conquistas)</label></div>
+  <h3>Lembretes</h3>
+  <div class="row"><button id="xNotif">Ativar notificações</button><span class="msg" id="xNotifT" style="align-self:center"></span></div>
+  <p class="msg">Os avisos das tarefas com horário aparecem enquanto o site ou o app estiver aberto.</p>
+  <h3>Instalar como app</h3>
+  <div class="row"><button id="xInst" disabled>Instalar app</button></div>
+  <p class="msg" id="xInstT"></p>
   <h3>Backup</h3>
   <div class="row"><button id="exp">Exportar dados</button><button id="impB">Importar dados</button><input type="file" id="impF" accept=".json" hidden></div>
+  <div class="row"><label>Lembrar de fazer backup<br><select id="xBk"><option value="0">Nunca</option><option value="7">A cada 7 dias</option><option value="14">A cada 14 dias</option><option value="30">A cada 30 dias</option></select></label></div>
+  <h3>Sincronizar entre aparelhos (GitHub)</h3>
+  <div class="row"><input id="xTok" type="password" placeholder="Token do GitHub (permissão: gist)" autocomplete="off"></div>
+  <div class="row"><button id="xEnv">Enviar para a nuvem</button><button id="xBai">Baixar da nuvem</button></div>
+  <p class="msg" id="xSyncT"></p>
+  <p class="msg">Para criar o token: GitHub > Settings > Developer settings > Personal access tokens (classic) > Generate new token, marcando só "gist". Os dados vão para um gist privado seu, e o token fica só neste navegador.</p>
   <div class="row"><button id="fechaCfg" class="main">Fechar</button></div>
 </dialog>
 
 
-<script src="molduras/lista.js"></script>
-<script src="capas/lista.js"></script>
-<script src="script.js"></script>
+<script defer src="molduras/lista.js"></script>
+<script defer src="capas/lista.js"></script>
+<script defer src="script.js"></script>
+<script defer src="recursos.js"></script>
 </body>
 </html>
