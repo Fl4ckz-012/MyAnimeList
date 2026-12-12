@@ -7,4 +7,8 @@
 window.FUNDOS = [
   'solo.webp',
   'marin-dark.webp',
+  'zzz-remielle.webp',
+  'tayama.webp',
+  'son-goku.webp',
+  ,
 ];
