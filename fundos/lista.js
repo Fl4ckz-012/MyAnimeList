@@ -6,4 +6,5 @@
 // Dica: para ficar leve no celular, use arquivos de até uns 3 MB (por exemplo 720p).
 window.FUNDOS = [
   'solo.webp',
+  'marin-dark.webp',
 ];
