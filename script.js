@@ -6,7 +6,7 @@ const cu=u=>{
   if(!u)return '';
   const s=String(u).trim();
   if(!s)return '';
-  if(s.startsWith('data:'))return `background-image:url("${s}")`;
+  if(s.startsWith('data:'))return `background-image:url('${s.replace(/'/g,'%27')}')`;
   return `background-image:url('${s.replace(/['"()\\\s]/g,c=>'%'+c.charCodeAt(0).toString(16))}')`;
 };
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
@@ -43,6 +43,8 @@ function load(salvo){
   d.fundo=Object.assign({modo:'tema',src:'',ajuste:'cobrir',escurecer:35,desfoque:0},d.fundo||{});
   if(!d.molAutoEsc)d.molAuto='off';
   d.molAuto=d.molAuto||'off';
+  d.fotos=Array.isArray(d.fotos)?d.fotos:[];
+  if(d.avatar&&!d.fotos.some(f=>f.src===d.avatar))d.fotos.unshift({id:uid(),src:d.avatar,orig:d.avatar.startsWith('data:')?'':d.avatar,remota:!d.avatar.startsWith('data:'),t:Date.now()});
   if(!d.desde)d.desde=new Date().toISOString().slice(0,10);
   d=Object.assign({desb:[],feitas:0,bk:null,bkDias:14,compacto:false,fonte:'padrao',brilho:true,livre:false,notif:false,sync:{token:'',gist:'',ts:''}},d);
   d.itens.forEach(i=>{if(i.link&&!i.links)i.links=[{n:'Assistir',u:i.link}]});
@@ -63,7 +65,6 @@ function usoKB(){try{return Math.round(JSON.stringify(D).length/1024)}catch(e){r
 const fmtKB=kb=>kb>=1048576?(kb/1048576).toFixed(1)+' GB':kb>=1024?(kb/1024).toFixed(1)+' MB':kb+' KB';
 function limpaEmbutidas(){
   D.frames=(D.frames||[]).filter(f=>!String(f).startsWith('data:'));
-  if(String(D.avatar||'').startsWith('data:'))D.avatar='';
   D.itens.forEach(i=>{
     if(String(i.capa||'').startsWith('data:'))i.capa='';
     if(String(i.banner||'').startsWith('data:'))i.banner='';
@@ -269,7 +270,10 @@ function perfil(){
     <textarea id="pBio" rows="3" placeholder="Sobre você" maxlength="300">${esc(D.perfil.bio)}</textarea>
     <div class="row" style="margin-top:8px"><button class="main" id="pSalva">Salvar perfil</button></div>
     <h3>Foto</h3>
-    <div class="row"><input id="pUrl" placeholder="URL da foto de perfil"><button id="pFoto">Usar foto</button><button id="pSemFoto">Remover</button></div>
+    <div class="row"><input id="pUrl" placeholder="Cole o link de uma imagem"><button id="pFoto">Usar link</button></div>
+    <div class="row"><button id="pEnviar">Enviar do aparelho</button><button id="pSemFoto">Remover foto</button><input type="file" id="pArq" accept="image/*" hidden></div>
+    <p class="msg">Dica: copie uma imagem e aperte Ctrl+V nesta tela para colar. Toda foto usada fica salva no histórico abaixo, e dá para voltar a ela com um toque.</p>
+    <div class="hist-fotos" id="pHist">${(D.fotos||[]).map(f=>`<div class="hf"><button type="button" class="hf-b ${f.src===D.avatar?'on':''}" data-ft="${f.id}" style="${cu(f.th||f.src)}" title="${f.remota?'Foto só por link, pode parar de funcionar. ':''}Usar esta foto" aria-label="Usar esta foto"></button><button type="button" class="hf-x" data-fx="${f.id}" aria-label="Remover do histórico">✕</button>${f.remota?'<span class="hf-w" title="Só por link">🔗</span>':''}</div>`).join('')||'<span class="msg">Nenhuma foto no histórico ainda.</span>'}</div>
     <label class="msg">Ajuste automático das molduras<br><select id="pAuto"><option value="off" ${D.molAuto==='off'?'selected':''}>Desligado (como era antes, só o ajuste manual)</option><option value="foto" ${D.molAuto==='foto'?'selected':''}>Pela abertura: a foto sempre cabe</option><option value="externo" ${D.molAuto==='externo'?'selected':''}>Pelo tamanho externo: molduras do mesmo tamanho</option></select></label>
     <label class="msg">Ajuste fino da foto na moldura<br><input type="range" id="pIns" min="0" max="26" value="${D.ins}" style="width:100%"></label>
     <h3>Moldura</h3>
@@ -291,7 +295,10 @@ function perfil(){
     ${typeof tempoTile==='function'?tempoTile():''}
   </div>${typeof conquistasHtml==='function'?conquistasHtml()+graficosHtml():''}`;
   $('#pSalva').onclick=()=>{D.perfil.nome=$('#pNome').value.trim();D.perfil.bio=$('#pBio').value.trim();save();render()};
-  $('#pFoto').onclick=async()=>{const u=$('#pUrl').value.trim();if(!u)return;D.avatar=await salvaImg(u);save();avatar();render()};
+  $('#pFoto').onclick=()=>{const u=$('#pUrl').value.trim();if(u)usarFotoUrl(u)};
+  $('#pEnviar').onclick=()=>$('#pArq').click();
+  $('#pArq').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)usarFotoArquivo(f)};
+  $('#pHist').onclick=e=>{const u=e.target.closest('[data-ft]'),x=e.target.closest('[data-fx]');if(u)usaFotoHist(u.dataset.ft);if(x)removeFotoHist(x.dataset.fx)};
   $('#pSemFoto').onclick=()=>{D.avatar='';save();avatar();render()};
   $('#pIns').oninput=()=>{D.ins=+$('#pIns').value;save();avatar()};
   $('#pAuto').onchange=e=>{D.molAuto=e.target.value;D.molAutoEsc=true;save();ajustaAvatares()};

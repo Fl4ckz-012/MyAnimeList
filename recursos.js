@@ -222,6 +222,57 @@ async function nuvemBaixa(){
   }catch(e){syncMsg('Não consegui baixar: '+e.message)}
 }
 
+/* ---------- Foto de perfil: enviar do aparelho, link e histórico ---------- */
+/* Reduz a imagem (até 512 px) e devolve um texto (data URL) que fica guardado no próprio site. */
+async function reduzImagem(fonte,max=512,q=0.86){
+  let bmp;
+  try{bmp=await createImageBitmap(fonte)}
+  catch(e){bmp=await new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>no(new Error('formato'));im.src=URL.createObjectURL(fonte)})}
+  const w0=bmp.width||bmp.naturalWidth,h0=bmp.height||bmp.naturalHeight,sc=Math.min(1,max/Math.max(w0,h0));
+  const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w0*sc));c.height=Math.max(1,Math.round(h0*sc));
+  const g=c.getContext('2d');g.drawImage(bmp,0,0,c.width,c.height);
+  if(bmp.close)bmp.close();
+  let url=c.toDataURL('image/webp',q);
+  if(!url.startsWith('data:image/webp')){g.globalCompositeOperation='destination-over';g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);url=c.toDataURL('image/jpeg',q)}
+  return url;
+}
+/* Baixa a imagem do link. Se o site de origem bloquear, tenta por um serviço de imagens (wsrv.nl). */
+async function baixaImagem(url){
+  const tenta=async u=>{try{const r=await fetchComTimeout(u,{},10000);if(!r.ok)return null;const b=await r.blob();return b.type&&b.type.startsWith('image/')?b:null}catch(e){return null}};
+  return (await tenta(url))||(await tenta('https://wsrv.nl/?url='+encodeURIComponent(url)+'&w=640&h=640&fit=inside&we&output=webp'));
+}
+const imagemCarrega=u=>new Promise(ok=>{const im=new Image(),t=setTimeout(()=>ok(false),8000);im.referrerPolicy='no-referrer';im.onload=()=>{clearTimeout(t);ok(true)};im.onerror=()=>{clearTimeout(t);ok(false)};im.src=u});
+function guardaFoto(o){
+  D.fotos=D.fotos||[];
+  let f=D.fotos.find(x=>x.src===o.src||(o.orig&&x.orig===o.orig&&!x.remota===!o.remota));
+  if(f){f.src=o.src;f.th=o.th||f.th;f.remota=!!o.remota;f.t=Date.now()}
+  else f={id:uid(),src:o.src,th:o.th||'',orig:o.orig||'',remota:!!o.remota,t:Date.now()};
+  D.fotos=[f,...D.fotos.filter(x=>x!==f)].slice(0,100);
+  D.avatar=f.src;save();avatar();render();toast('Foto atualizada');
+}
+async function usarFotoUrl(u){
+  u=normalizaLink(u);if(!u)return;
+  toast('Baixando a imagem…');
+  const b=await baixaImagem(u);let src=null,th='',remota=false;
+  if(b){try{src=await reduzImagem(b,512);th=await reduzImagem(b,128,0.8)}catch(e){src=null}}
+  if(!src){
+    if(await imagemCarrega(u)){src=u;th=u;remota=true}
+    else return toast('Não consegui carregar essa imagem. Baixe a foto no aparelho e use "Enviar do aparelho".');
+  }
+  guardaFoto({src,th,orig:u,remota});
+}
+async function usarFotoArquivo(f){
+  if(!f.type||!f.type.startsWith('image/'))return toast('Esse arquivo não é uma imagem.');
+  try{guardaFoto({src:await reduzImagem(f,512),th:await reduzImagem(f,128,0.8),orig:'',remota:false})}
+  catch(e){toast('Não consegui ler essa imagem. Tente JPG, PNG ou WebP.')}
+}
+function usaFotoHist(id){const f=(D.fotos||[]).find(x=>x.id===id);if(!f)return;D.avatar=f.src;save();avatar();render()}
+function removeFotoHist(id){
+  const f=(D.fotos||[]).find(x=>x.id===id);if(!f)return;
+  D.fotos=D.fotos.filter(x=>x.id!==id);if(D.avatar===f.src)D.avatar='';
+  save();avatar();render();
+}
+
 /* ---------- Molduras: ajuste automático de tamanho ---------- */
 /* Lê a moldura e acha (1) o tamanho externo e (2) a abertura onde fica a foto. */
 function analisaMoldura(a,cw,ch){
@@ -371,5 +422,10 @@ function extraAjustes(){
 }
 function iniciaExtras(){
   aplicaExtras();extraAjustes();iniciaFundoImg();registraSW();
+  document.addEventListener('paste',e=>{
+    if(D.tab!=='perfil')return;
+    const f=[...((e.clipboardData&&e.clipboardData.files)||[])].find(x=>x.type&&x.type.startsWith('image/'));
+    if(f){e.preventDefault();usarFotoArquivo(f)}
+  });
   setInterval(checaLembretes,30000);checaLembretes();
 }
