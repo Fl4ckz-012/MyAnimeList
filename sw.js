@@ -1,6 +1,6 @@
 /* Service worker: deixa o site instalável e abrindo sem internet. Rede primeiro, para você sempre ver a versão mais nova. */
 const V='caderno-v1';
-const BASE=['./','index.html','style.css','script.js','recursos.js','molduras/lista.js','capas/lista.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png'];
+const BASE=['./','index.html','style.css','script.js','recursos.js','molduras/lista.js','capas/lista.js','fundos/lista.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>Promise.all(BASE.map(u=>c.add(u).catch(()=>{})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{

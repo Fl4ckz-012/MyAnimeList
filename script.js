@@ -40,6 +40,9 @@ function load(salvo){
   d.tema.anim=Object.assign({on:false,tipo:'fluxo',a:'#050507',b:'#7b2ff7',c:'#00c6ff',n:2,vel:4,ang:135},d.tema.anim||{});
   d.perfil=Object.assign({nome:'',bio:''},d.perfil||{});
   if(d.nome==='Meu Caderno')d.nome='My AL';
+  d.fundo=Object.assign({modo:'tema',src:'',ajuste:'cobrir',escurecer:35,desfoque:0},d.fundo||{});
+  if(!d.molAutoEsc)d.molAuto='off';
+  d.molAuto=d.molAuto||'off';
   if(!d.desde)d.desde=new Date().toISOString().slice(0,10);
   d=Object.assign({desb:[],feitas:0,bk:null,bkDias:14,compacto:false,fonte:'padrao',brilho:true,livre:false,notif:false,sync:{token:'',gist:'',ts:''}},d);
   d.itens.forEach(i=>{if(i.link&&!i.links)i.links=[{n:'Assistir',u:i.link}]});
@@ -99,8 +102,14 @@ function aplicaTema(){
   r.setProperty('--onacc',melhorTexto([t.acc]));
   r.setProperty('--ink',t.txt==='claro'?'#f7f5ff':t.txt==='escuro'?'#16121f':t.txt==='custom'?t.tc:melhorTexto(cores));
   r.setProperty('--w',D.tam+'px');
+  /* fundo em imagem (WebP): é alternativo ao tema de cores/animado */
+  const fi=typeof fundoImgAtiva==='function'&&fundoImgAtiva();
+  if(fi){
+    const ink=t.txt==='claro'?'#f7f5ff':t.txt==='escuro'?'#16121f':t.txt==='custom'?t.tc:'#f7f5ff',base=rl(ink)>0.4?'#14131f':'#f6f4fb';
+    r.setProperty('--ink',ink);r.setProperty('--bsolid',base);r.setProperty('--bg',base);
+  }
   /* fundo animado */
-  if(an.on){
+  if(an.on&&!fi){
     if(fx.dataset.t!==an.tipo){fx.dataset.t=an.tipo;fx.innerHTML=an.tipo==='aurora'?'<i></i><i></i><i></i>':''}
     fx.className='fx '+an.tipo;
     fx.style.cssText=`--fa:${an.a};--fb:${an.b};--fc:${an.n==3?an.c:an.b};--dur:${(45/Math.max(1,an.vel)).toFixed(1)}s;--fang:${an.ang}deg`;
@@ -110,6 +119,7 @@ function aplicaTema(){
   $('#anA').value=an.a;$('#anB').value=an.b;$('#anC').value=an.c;$('#anC').disabled=an.n!=3;
   $('#anVel').value=an.vel;$('#anVelT').textContent='('+an.vel+'/10)';$('#anAng').value=an.ang;
   $('#anNota').textContent=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches?'Seu sistema está com "reduzir animações" ligado, então o fundo fica parado.':'';
+  if(typeof aplicaFundoImg==='function')aplicaFundoImg();
 }
 const PRESETS=[['#14131f','#14131f',0],['#0f2027','#2c5364',160],['#ff7ab6','#7b61ff',135],['#f12711','#f5af19',135],['#134e5e','#71b280',120],['#f6f1e7','#f6f1e7',0],['#232526','#414345',90],['#4568dc','#b06ab3',135],['#ffffff','#dfe9f3',160]];
 $('#presets').innerHTML=PRESETS.map((p,i)=>`<button class="sw" data-i="${i}" style="background:${p[0]==p[1]?p[0]:`linear-gradient(${p[2]}deg,${p[0]},${p[1]})`}" aria-label="Tema ${i+1}"></button>`).join('');
@@ -166,6 +176,7 @@ function render(){
   if(typeof checaConquistas==='function')checaConquistas();
   D.tab==='lib'?lib():D.tab==='tar'?tar():D.tab==='cap'?capasTab():D.tab==='desc'?descobrir():D.tab==='cal'?calendario():perfil();
   menu();
+  if(typeof ajustaAvatares==='function')ajustaAvatares();
 }
 function ir(t){D.tab=t;V.mode='home';V.q='';save();render();const m=$('#main');m.classList.remove('fade');void m.offsetWidth;m.classList.add('fade');window.scrollTo(0,0)}
 
@@ -259,7 +270,8 @@ function perfil(){
     <div class="row" style="margin-top:8px"><button class="main" id="pSalva">Salvar perfil</button></div>
     <h3>Foto</h3>
     <div class="row"><input id="pUrl" placeholder="URL da foto de perfil"><button id="pFoto">Usar foto</button><button id="pSemFoto">Remover</button></div>
-    <label class="msg">Tamanho da foto dentro da moldura<br><input type="range" id="pIns" min="0" max="26" value="${D.ins}" style="width:100%"></label>
+    <label class="msg">Ajuste automático das molduras<br><select id="pAuto"><option value="off" ${D.molAuto==='off'?'selected':''}>Desligado (como era antes, só o ajuste manual)</option><option value="foto" ${D.molAuto==='foto'?'selected':''}>Pela abertura: a foto sempre cabe</option><option value="externo" ${D.molAuto==='externo'?'selected':''}>Pelo tamanho externo: molduras do mesmo tamanho</option></select></label>
+    <label class="msg">Ajuste fino da foto na moldura<br><input type="range" id="pIns" min="0" max="26" value="${D.ins}" style="width:100%"></label>
     <h3>Moldura</h3>
     ${cats.length?`<div class="bar" id="pCats"><button data-mc="todas" class="${mc==='todas'?'on':''}">Todas (${todas.length})</button>${cats.map(c=>`<button data-mc="${esc(c)}" class="${mc===c?'on':''}">${esc(c)} (${todas.filter(x=>x.cat===c).length})</button>`).join('')}</div>`:''}
     <div class="frames" id="pFrames">${vis.map((x,i)=>`<button class="fr ${x.src===D.moldura?'on':''}${moldBloq(x.src)?' lock':''}" data-src="${esc(x.src)}" title="${esc(decodeURIComponent(x.src.split('/').pop()))}${moldBloq(x.src)?' — bloqueada: '+esc(reqT(moldBloq(x.src))):''}" aria-label="Moldura ${i+1}"><img src="${esc(x.src)}" alt="Moldura ${i+1}" ${semImg}></button>`).join('')||`<span class="msg">${todas.length?'Nenhuma moldura nesta categoria ainda.':avisoMoldura()}</span>`}</div>
@@ -275,13 +287,14 @@ function perfil(){
     ${st(capas().length,'Capas na pasta')}${st(lista.length,'Molduras na pasta')}${st(fmtKB(usoKB()),'Dados salvos')}
     ${st(top?`${top.i.titulo} (${top.n})`:'–','Mais bem avaliado',1)}
     ${st(it.slice(0,3).map(i=>i.titulo).join(', ')||'–','Adicionados recentemente',1)}
-    ${st(an.on?'Animado: '+AN_TIPOS[an.tipo]:'Cores fixas','Tema atual',1)}
+    ${st(typeof fundoImgAtiva==='function'&&fundoImgAtiva()?'Fundo em imagem animada':an.on?'Animado: '+AN_TIPOS[an.tipo]:'Cores fixas','Tema atual',1)}
     ${typeof tempoTile==='function'?tempoTile():''}
   </div>${typeof conquistasHtml==='function'?conquistasHtml()+graficosHtml():''}`;
   $('#pSalva').onclick=()=>{D.perfil.nome=$('#pNome').value.trim();D.perfil.bio=$('#pBio').value.trim();save();render()};
   $('#pFoto').onclick=async()=>{const u=$('#pUrl').value.trim();if(!u)return;D.avatar=await salvaImg(u);save();avatar();render()};
   $('#pSemFoto').onclick=()=>{D.avatar='';save();avatar();render()};
   $('#pIns').oninput=()=>{D.ins=+$('#pIns').value;save();avatar()};
+  $('#pAuto').onchange=e=>{D.molAuto=e.target.value;D.molAutoEsc=true;save();ajustaAvatares()};
   $('#pSemMol').onclick=()=>{D.moldura='';save();avatar();render()};
   $('#pFrames').onclick=e=>{const b=e.target.closest('[data-src]');if(b){if(moldBloq(b.dataset.src)){toast('Moldura bloqueada: '+reqT(moldBloq(b.dataset.src)));return}D.moldura=b.dataset.src;save();avatar();render()}};
   if($('#pCats'))$('#pCats').onclick=e=>{const b=e.target.closest('[data-mc]');if(b){V.molCat=b.dataset.mc;render()}};
@@ -321,6 +334,7 @@ $('#main').onclick=e=>{
   const pl=e.target.closest('[data-p]');if(pl)return maisUm(pl.dataset.p);
   const bk=e.target.closest('[data-bk]');if(bk)return backupAcao(bk.dataset.bk);
   if(typeof extrasClick==='function'&&extrasClick(e))return;
+  const te=e.target.closest('[data-te]');if(te&&!e.target.closest('input,a,button'))return editaTar(te.dataset.te);
   const c=e.target.closest('[data-id]'),m=e.target.closest('[data-more]'),s=e.target.closest('[data-st]');
   if(c)return abre(c.dataset.id);
   if(m){V.mode='all';V.st=m.dataset.more;return lib()}
@@ -511,19 +525,56 @@ function abre(id){
 }
 
 /* ---------- tarefas ---------- */
+function nomeLink(u){try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){return 'Abrir link'}}
+const chipsTar=t=>{const l=(t.links||[]).filter(x=>x&&x.u);return l.length?`<div class="chips">${l.map(x=>`<a class="chip" href="${esc(normalizaLink(x.u))}" target="_blank" rel="noopener noreferrer">🔗 ${esc(x.n||nomeLink(normalizaLink(x.u)))}</a>`).join('')}</div>`:''};
 function addTar(){
   const t=$('#tTxt').value.trim();if(!t)return;
-  const r=$('#tRep').value;let d=$('#tData').value;if((r||$('#tHora').value)&&!d)d=new Date().toISOString().slice(0,10);
-  D.tarefas.unshift({id:uid(),t,d,h:$('#tHora').value,r,p:+$('#tPri').value,ok:false});save();tar();
+  const r=$('#tRep').value,h=$('#tHora').value,u=normalizaLink($('#tLink').value);let d=$('#tData').value;
+  if((r||h)&&!d)d=new Date().toISOString().slice(0,10);
+  D.tarefas.unshift({id:uid(),t,desc:$('#tDesc').value.trim(),links:u?[{n:'',u}]:[],d,h,r,p:+$('#tPri').value,ok:false,add:Date.now()});
+  save();tar();
 }
 function tar(){
   const h0=new Date().toISOString().slice(0,10);
   let l=D.tarefas.filter(t=>V.tf==='todas'||(V.tf==='pend'?!t.ok:t.ok));
   l=l.slice().sort((a,b)=>(a.ok-b.ok)||(b.p-a.p)||((a.d||'9')>(b.d||'9')?1:-1));
-  $('#main').innerHTML=`<div class="box"><div class="row"><input id="tTxt" placeholder="Nova tarefa ou lembrete"><input id="tData" type="date"><input id="tHora" type="time" title="Horário do lembrete"><select id="tRep"><option value="">Não repete</option><option value="dia">Todo dia</option><option value="sem">Toda semana</option><option value="mes">Todo mês</option></select><select id="tPri"><option value="2">Prioridade média</option><option value="3">Alta</option><option value="1">Baixa</option></select><button class="main" id="tAdd">Adicionar</button></div></div>
+  const meta=t=>{const p=[];if(t.d)p.push(t.d.split('-').reverse().join('/')+(t.h?' '+t.h:''));if(t.r)p.push('↻ '+({dia:'diária',sem:'semanal',mes:'mensal'}[t.r]));if(!t.ok&&t.d&&t.d<h0)p.push('atrasada');return p.length?`<div class="tk-meta"><small class="${!t.ok&&t.d&&t.d<h0?'late':'msg'}">${p.join(' · ')}</small></div>`:''};
+  $('#main').innerHTML=`<div class="box">
+    <div class="row"><input id="tTxt" placeholder="Título da tarefa ou lembrete"></div>
+    <textarea id="tDesc" rows="2" placeholder="Descrição (opcional)"></textarea>
+    <div class="row" style="margin-top:8px"><input id="tLink" placeholder="Link vinculado (opcional)"></div>
+    <div class="row"><input id="tData" type="date"><input id="tHora" type="time" title="Horário do lembrete"><select id="tRep"><option value="">Não repete</option><option value="dia">Todo dia</option><option value="sem">Toda semana</option><option value="mes">Todo mês</option></select><select id="tPri"><option value="2">Prioridade média</option><option value="3">Alta</option><option value="1">Baixa</option></select><button class="main" id="tAdd">Adicionar</button></div>
+  </div>
   <div class="bar">${[['pend','Pendentes'],['ok','Feitas'],['todas','Todas']].map(([k,t])=>`<button data-tf="${k}" class="${V.tf===k?'on':''}">${t}</button>`).join('')}</div>
-  <div class="box">${l.length?l.map(t=>`<div class="tk ${t.ok?'ok':''}"><input type="checkbox" data-k="${t.id}" ${t.ok?'checked':''} aria-label="Concluir"><span>${esc(t.t)}${t.d?` <small class="${!t.ok&&t.d<h0?'late':'msg'}">${t.d.split('-').reverse().join('/')}${t.h?' '+t.h:''}${t.r?' · ↻ '+({dia:'diária',sem:'semanal',mes:'mensal'}[t.r]):''}${!t.ok&&t.d<h0?' (atrasada)':''}</small>`:''}</span><span class="pr p${t.p}" style="flex:none">${['','baixa','média','alta'][t.p]}</span><button data-x="${t.id}" aria-label="Excluir">✕</button></div>`).join(''):'<div class="empty">Nada por aqui.</div>'}</div>`;
+  <div class="box">${l.length?l.map(t=>`<div class="tk ${t.ok?'ok':''}"><input type="checkbox" data-k="${t.id}" ${t.ok?'checked':''} aria-label="Concluir"><div class="tk-body" data-te="${t.id}" title="Clique para editar"><b>${esc(t.t)}</b>${t.desc?`<p class="tk-desc">${esc(t.desc)}</p>`:''}${meta(t)}${chipsTar(t)}</div><span class="pr p${t.p}" style="flex:none">${['','baixa','média','alta'][t.p]}</span><button data-x="${t.id}" aria-label="Excluir">✕</button></div>`).join(''):'<div class="empty">Nada por aqui.</div>'}</div>`;
   $('#tTxt').onkeydown=e=>{if(e.key==='Enter')addTar()};
+}
+function editaTar(id){
+  const t=D.tarefas.find(x=>x.id===id);if(!t)return;
+  let lk=(t.links||[]).filter(x=>x).map(x=>({n:x.n||'',u:x.u||''}));
+  const op=(v,l,a)=>`<option value="${v}" ${String(a)===String(v)?'selected':''}>${l}</option>`;
+  $('#dI').innerHTML=`<div class="modal-pad"><h3 style="margin-top:0">Editar tarefa</h3>
+    <div class="row"><input id="eT" placeholder="Título" value="${esc(t.t)}"></div>
+    <textarea id="eD" rows="4" placeholder="Descrição">${esc(t.desc||'')}</textarea>
+    <p class="msg" style="margin:8px 0 4px">Links vinculados</p><div id="eLk"></div><button type="button" id="eLkAdd">＋ Adicionar link</button>
+    <div class="row" style="margin-top:10px"><input id="eDt" type="date" value="${esc(t.d||'')}"><input id="eH" type="time" value="${esc(t.h||'')}"><select id="eR">${op('','Não repete',t.r||'')}${op('dia','Todo dia',t.r)}${op('sem','Toda semana',t.r)}${op('mes','Todo mês',t.r)}</select><select id="eP">${op('3','Prioridade alta',t.p)}${op('2','Prioridade média',t.p)}${op('1','Prioridade baixa',t.p)}</select></div>
+    <div class="row"><button id="eDel">Excluir</button><button class="main" id="eOk">Salvar</button><button id="eX">Fechar</button></div></div>`;
+  const desenha=()=>{$('#eLk').innerHTML=lk.map((l,i)=>`<div class="row lk"><input class="lkn" placeholder="Nome (opcional)" value="${esc(l.n)}"><input class="lku" placeholder="Endereço do link" value="${esc(l.u)}"><button type="button" data-lr="${i}" aria-label="Remover link">✕</button></div>`).join('')};
+  const le=()=>document.querySelectorAll('#eLk .lk').forEach((r,i)=>{lk[i]={n:r.querySelector('.lkn').value,u:r.querySelector('.lku').value}});
+  desenha();
+  $('#eLkAdd').onclick=()=>{le();lk.push({n:'',u:''});desenha()};
+  $('#eLk').onclick=e=>{const b=e.target.closest('[data-lr]');if(b){le();lk.splice(+b.dataset.lr,1);desenha()}};
+  $('#dI').showModal();
+  $('#eX').onclick=()=>$('#dI').close();
+  $('#eDel').onclick=()=>{if(confirm('Excluir esta tarefa?')){D.tarefas=D.tarefas.filter(x=>x.id!==id);save();$('#dI').close();tar()}};
+  $('#eOk').onclick=()=>{
+    const nt=$('#eT').value.trim();if(!nt)return alert('Digite um título.');
+    le();const r=$('#eR').value,h=$('#eH').value;let d=$('#eDt').value;
+    if((r||h)&&!d)d=new Date().toISOString().slice(0,10);
+    if(d!==t.d||h!==t.h)t.nt='';
+    Object.assign(t,{t:nt,desc:$('#eD').value.trim(),links:lk.map(x=>({n:x.n.trim(),u:normalizaLink(x.u)})).filter(x=>x.u),d,h,r,p:+$('#eP').value});
+    save();$('#dI').close();tar();
+  };
 }
 
 /* ---------- avatar do cabeçalho ---------- */
@@ -533,6 +584,7 @@ function avatar(){
   const m=D.moldura||'';
   if(m)$('#avFrame').src=m;else $('#avFrame').removeAttribute('src');
   $('#avFrame').style.display=m?'block':'none';
+  if(typeof ajustaAvatares==='function')ajustaAvatares();
 }
 $('#avBtn').onclick=()=>ir('perfil');
 

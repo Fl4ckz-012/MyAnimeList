@@ -168,7 +168,7 @@ function checaLembretes(){
   D.tarefas.forEach(t=>{
     if(t.ok||!t.d||!t.h)return;
     const quando=new Date(t.d+'T'+t.h),chave=t.d+'T'+t.h;
-    if(agora>=quando&&t.nt!==chave&&agora-quando<864e5*2){t.nt=chave;mudou=true;notifica('Lembrete',t.t)}
+    if(agora>=quando&&t.nt!==chave&&agora-quando<864e5*2){t.nt=chave;mudou=true;notifica('Lembrete: '+t.t,t.desc?t.desc.slice(0,120):'')}
   });
   if(mudou){save();if(D.tab==='tar')tar()}
 }
@@ -222,6 +222,103 @@ async function nuvemBaixa(){
   }catch(e){syncMsg('Não consegui baixar: '+e.message)}
 }
 
+/* ---------- Molduras: ajuste automático de tamanho ---------- */
+/* Lê a moldura e acha (1) o tamanho externo e (2) a abertura onde fica a foto. */
+function analisaMoldura(a,cw,ch){
+  const T=40,op=(x,y)=>x>=0&&y>=0&&x<cw&&y<ch&&a[(y*cw+x)*4+3]>T;
+  let x0=cw,y0=ch,x1=-1,y1=-1;
+  for(let y=0;y<ch;y++)for(let x=0;x<cw;x++)if(op(x,y)){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+  if(x1<0)return{ok:false};
+  let cx=(x0+x1+1)/2,cy=(y0+y1+1)/2,rs=[];
+  const q=(arr,p)=>arr[Math.floor((arr.length-1)*p)],lim=Math.max(cw,ch);
+  for(let it=0;it<4;it++){
+    const px=[],py=[];rs=[];
+    for(let k=0;k<72;k++){
+      const dx=Math.cos(k*Math.PI/36),dy=Math.sin(k*Math.PI/36);let r=0,hit=false;
+      for(;r<lim;r+=0.5){const x=Math.floor(cx+dx*r),y=Math.floor(cy+dy*r);if(x<0||y<0||x>=cw||y>=ch)break;if(op(x,y)){hit=true;break}}
+      if(hit){px.push(cx+dx*r);py.push(cy+dy*r);rs.push(r)}
+    }
+    if(px.length<40)return{ok:false};
+    px.sort((u,v)=>u-v);py.sort((u,v)=>u-v);
+    cx=(q(px,.1)+q(px,.9))/2;cy=(q(py,.1)+q(py,.9))/2;
+  }
+  rs.sort((u,v)=>u-v);
+  const hd=2*q(rs,.5);
+  if(hd<0.08*lim)return{ok:false};
+  return{ok:true,cw,ch,ox:x0,oy:y0,ow:x1-x0+1,oh:y1-y0+1,hcx:cx,hcy:cy,hd};
+}
+const MOLD_M=new Map();
+function molduraMetricas(src){
+  if(MOLD_M.has(src))return MOLD_M.get(src);
+  const p=new Promise(res=>{
+    const im=new Image();
+    im.onload=()=>{
+      try{
+        const sc=256/Math.max(im.naturalWidth,im.naturalHeight),cw=Math.max(1,Math.round(im.naturalWidth*sc)),ch=Math.max(1,Math.round(im.naturalHeight*sc));
+        const c=document.createElement('canvas');c.width=cw;c.height=ch;
+        const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0,cw,ch);
+        res(analisaMoldura(g.getImageData(0,0,cw,ch).data,cw,ch));
+      }catch(e){res({ok:false})}
+    };
+    im.onerror=()=>res({ok:false});
+    im.src=src;
+  });
+  MOLD_M.set(src,p);return p;
+}
+/* Calcula onde ficam a moldura e a foto (em frações do quadrado do avatar). */
+function layoutMoldura(M,modo,ins){
+  const k=0.72,max=1.12,fino=Math.min(1.25,Math.max(0.7,1+(11-(ins==null?11:ins))/60)),outer=Math.max(M.ow,M.oh);
+  const f=modo==='externo'?1/outer:Math.min(k/M.hd,max/outer);
+  const fl=modo==='externo'?0.5-(M.ox+M.ow/2)*f:0.5-M.hcx*f,ft=modo==='externo'?0.5-(M.oy+M.oh/2)*f:0.5-M.hcy*f;
+  const d=M.hd*f*1.02*fino;
+  return{fl,ft,fw:M.cw*f,fh:M.ch*f,d,pl:fl+M.hcx*f-d/2,pt:ft+M.hcy*f-d/2};
+}
+async function ajustaAvatares(){
+  const modo=D.molAuto||'off',m=D.moldura||'',els=[...document.querySelectorAll('.av')];
+  const limpa=()=>els.forEach(a=>{const fo=a.querySelector('.foto'),fr=a.querySelector('.frame');
+    if(fo)['inset','left','top','width','height'].forEach(p=>fo.style.removeProperty(p));
+    if(fr)['inset','left','top','width','height','object-fit'].forEach(p=>fr.style.removeProperty(p))});
+  if(!m||modo==='off'){limpa();return}
+  const M=await molduraMetricas(m);
+  if(m!==(D.moldura||'')||modo!==(D.molAuto||'off'))return;
+  if(!M.ok){limpa();return}
+  const L=layoutMoldura(M,modo,D.ins),pc=v=>(v*100).toFixed(2)+'%';
+  document.querySelectorAll('.av').forEach(a=>{
+    const fo=a.querySelector('.foto'),fr=a.querySelector('.frame');
+    if(fo){fo.style.setProperty('inset','auto');fo.style.left=pc(L.pl);fo.style.top=pc(L.pt);fo.style.width=pc(L.d);fo.style.height=pc(L.d)}
+    if(fr){fr.style.setProperty('inset','auto');fr.style.left=pc(L.fl);fr.style.top=pc(L.ft);fr.style.width=pc(L.fw);fr.style.height=pc(L.fh);fr.style.setProperty('object-fit','fill')}
+  });
+}
+
+/* ---------- Fundo em imagem animada (WebP) ---------- */
+function fundoLista(){
+  const F=window.FUNDOS;if(!F)return [];
+  return (Array.isArray(F)?F:Object.values(F).flat()).filter(f=>String(f).trim()).map(f=>{const n=nomeArq(f,'fundos');return{nome:n,src:'fundos/'+encodeURIComponent(n)}});
+}
+const fundoImgAtiva=()=>!!D.fundo&&D.fundo.modo==='imagem'&&!!D.fundo.src&&fundoLista().some(x=>x.src===D.fundo.src);
+function aplicaFundoImg(){
+  const f=D.fundo,on=fundoImgAtiva(),el=$('#bgimg'),ov=$('#bgov'),lista=fundoLista();
+  if(on){
+    const aj={cobrir:'cover',conter:'contain',esticar:'100% 100%',repetir:'auto'}[f.ajuste]||'cover';
+    el.style.cssText=`display:block;inset:${f.desfoque?'-40px':'0'};background-image:url('${f.src}');background-size:${aj};background-repeat:${f.ajuste==='repetir'?'repeat':'no-repeat'};background-position:center;filter:blur(${f.desfoque}px)`;
+    ov.style.cssText=`display:block;background:rgba(0,0,0,${f.escurecer/100})`;
+  }else{el.style.cssText='display:none';ov.style.cssText='display:none'}
+  const dlg=$('#dCfg');dlg.dataset.img=on?'1':'0';
+  $('#grpImg').hidden=f.modo!=='imagem';
+  $('#fmTema').classList.toggle('on',f.modo!=='imagem');$('#fmImg').classList.toggle('on',f.modo==='imagem');
+  $('#fjAjuste').value=f.ajuste;$('#fjEsc').value=f.escurecer;$('#fjBlur').value=f.desfoque;
+  $('#fundoGal').innerHTML=lista.map(x=>`<button type="button" class="fu ${x.src===f.src?'on':''}" data-fu="${esc(x.src)}" title="${esc(decodeURIComponent(x.nome))}"><img src="${esc(x.src)}" alt="" loading="lazy" ${semImg}></button>`).join('');
+  $('#fundoNota').textContent=typeof window.FUNDOS==='undefined'?'O arquivo fundos/lista.js não foi carregado ou tem erro. Confira se o index.html carrega essa lista.':!lista.length?'Nenhum fundo na lista. Coloque o arquivo na pasta fundos e escreva o nome em fundos/lista.js.':f.modo==='imagem'&&!f.src?'Escolha um fundo acima.':f.modo==='imagem'&&!on?'O fundo escolhido não está mais na lista. Escolha outro.':'';
+}
+function iniciaFundoImg(){
+  $('#fmTema').onclick=()=>{D.fundo.modo='tema';save();aplicaTema()};
+  $('#fmImg').onclick=()=>{D.fundo.modo='imagem';save();aplicaTema()};
+  $('#fundoGal').onclick=e=>{const b=e.target.closest('[data-fu]');if(b){D.fundo.src=b.dataset.fu;D.fundo.modo='imagem';save();aplicaTema()}};
+  $('#fjAjuste').onchange=e=>{D.fundo.ajuste=e.target.value;save();aplicaFundoImg()};
+  $('#fjEsc').oninput=e=>{D.fundo.escurecer=+e.target.value;save();aplicaFundoImg()};
+  $('#fjBlur').oninput=e=>{D.fundo.desfoque=+e.target.value;save();aplicaFundoImg()};
+}
+
 /* ---------- Aparência extra, app instalável e inicialização ---------- */
 function aplicaExtras(){
   document.body.classList.toggle('compact',!!D.compacto);
@@ -273,6 +370,6 @@ function extraAjustes(){
   $('#xEnv').onclick=nuvemEnvia;$('#xBai').onclick=nuvemBaixa;
 }
 function iniciaExtras(){
-  aplicaExtras();extraAjustes();registraSW();
+  aplicaExtras();extraAjustes();iniciaFundoImg();registraSW();
   setInterval(checaLembretes,30000);checaLembretes();
 }

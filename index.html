@@ -14,6 +14,8 @@
 </head>
 <body>
 <div id="fx" class="fx off" aria-hidden="true"></div>
+<div id="bgimg" aria-hidden="true"></div>
+<div id="bgov" aria-hidden="true"></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="lock"><div><h2>Entrar</h2><input id="lp" type="password" placeholder="Senha"><button class="main" id="lgo">Entrar</button><span id="lerr"></span></div></div>
 
@@ -34,19 +36,32 @@
 <dialog id="dI"></dialog>
 
 <dialog id="dCfg">
-  <h3 style="margin-top:0">Aparência</h3>
-  <div class="row" id="presets"></div>
+  <h3 style="margin-top:0">Fundo do site</h3>
+  <div class="row"><button type="button" id="fmTema">Tema do site (cores ou animado)</button><button type="button" id="fmImg">Imagem animada (WebP)</button></div>
+  <div id="grpImg" hidden>
+    <div class="fundos" id="fundoGal"></div>
+    <p class="msg" id="fundoNota"></p>
+    <div class="row">
+      <label>Ajuste<br><select id="fjAjuste"><option value="cobrir">Cobrir a tela</option><option value="conter">Mostrar inteira</option><option value="esticar">Esticar</option><option value="repetir">Repetir (mosaico)</option></select></label>
+      <label>Escurecer (ajuda a ler o texto)<br><input type="range" id="fjEsc" min="0" max="85"></label>
+      <label>Desfoque<br><input type="range" id="fjBlur" min="0" max="20"></label>
+    </div>
+  </div>
+  <p class="msg">Os dois modos são alternativos: com a imagem ligada, o tema de cores e o tema animado ficam guardados e voltam quando você escolher "Tema do site".</p>
+  <h3>Aparência</h3>
+  <div class="row tema-bg" id="presets"></div>
   <div class="row">
-    <label>Fundo 1<br><input type="color" id="c1"></label>
-    <label>Fundo 2<br><input type="color" id="c2"></label>
+    <label class="tema-bg">Fundo 1<br><input type="color" id="c1"></label>
+    <label class="tema-bg">Fundo 2<br><input type="color" id="c2"></label>
     <label>Destaque<br><input type="color" id="acc"></label>
-    <label style="flex:2">Gradiente <input type="checkbox" id="gOn"><br><input type="range" id="gAng" min="0" max="360"></label>
+    <label class="tema-bg" style="flex:2">Gradiente <input type="checkbox" id="gOn"><br><input type="range" id="gAng" min="0" max="360"></label>
   </div>
   <div class="row">
     <label>Cor do texto<br><select id="txt"><option value="auto">Automática (se adapta ao tema)</option><option value="claro">Sempre clara</option><option value="escuro">Sempre escura</option><option value="custom">Personalizada</option></select></label>
     <label>Texto personalizado<br><input type="color" id="tc"></label>
     <label>Tamanho dos cards<br><input type="range" id="tam" min="110" max="230"></label>
   </div>
+  <div class="tema-bg">
   <h3>Tema animado</h3>
   <div class="row"><label style="flex:none"><input type="checkbox" id="anOn"> Ativar tema animado (substitui o fundo normal)</label></div>
   <div class="row">
@@ -64,6 +79,7 @@
   </div>
   <div class="row" id="anPresets"></div>
   <p class="msg" id="anNota"></p>
+  </div>
   <div class="row"><input id="nomeIn" placeholder="Nome do site"><button id="nomeOk">Salvar nome</button></div>
   <h3>Listas</h3>
   <div id="catList"></div>
@@ -99,6 +115,7 @@
 
 <script defer src="molduras/lista.js"></script>
 <script defer src="capas/lista.js"></script>
+<script defer src="fundos/lista.js"></script>
 <script defer src="script.js"></script>
 <script defer src="recursos.js"></script>
 </body>
