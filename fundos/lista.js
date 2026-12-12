@@ -5,5 +5,5 @@
 // 3) Em Ajustes > Fundo, escolha "Imagem animada" e clique no fundo desejado.
 // Dica: para ficar leve no celular, use arquivos de até uns 3 MB (por exemplo 720p).
 window.FUNDOS = [
-  // 'teste.webp',
+  'solo.webp',
 ];
