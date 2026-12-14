@@ -12,6 +12,6 @@ window.FUNDOS = [
   'son-goku.webp',
   'ss1.png',
   'ss2.png',
-  //'ss4.png',
+  'ss3.png',
   ,
 ];
