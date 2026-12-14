@@ -10,6 +10,8 @@ window.FUNDOS = [
   'zzz-remielle.webp',
   'tayama.webp',
   'son-goku.webp',
-  'giyus-sensei.webp',
+  'ss1.png',
+  'ss2.png',
+  //'ss4.png',
   ,
 ];
