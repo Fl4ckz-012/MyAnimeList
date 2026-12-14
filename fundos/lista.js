@@ -11,6 +11,8 @@ window.FUNDOS = [
   'tayama.webp',
   'son-goku.webp',
   'ss2.png',
+  'miles-morales.jpg',
+  'iron-man-doctor.jpg',
  
   ,
 ];
