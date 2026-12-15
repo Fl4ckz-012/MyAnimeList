@@ -10,9 +10,21 @@ window.FUNDOS = [
   'zzz-remielle.webp',
   'tayama.webp',
   'son-goku.webp',
-  'ss2.png',
   'miles-morales.jpg',
   'iron-man-doctor.jpg',
- 
-  ,
 ];
+
+// ===== Fundos exclusivos (protegidos por código) =====
+// Funcionam igual aos de cima, mas aparecem pretos com um cadeado até você digitar o código
+// em Ajustes > Fundo. Um único código libera todos de uma vez.
+// Coloque os PNGs nesta mesma pasta (fundos) e escreva os nomes aqui.
+window.FUNDOS_BLOQ = [
+   'doujindream.jpg',
+   'blonde_girl.png',
+   'ss2.png',
+];
+
+// O CÓDIGO DE ACESSO: escreva o que quiser entre aspas.
+// Para trocar, é só mudar o texto aqui, salvar e enviar para o GitHub.
+// Diferencia maiúsculas de minúsculas. Se deixar vazio (''), os exclusivos ficam sempre bloqueados.
+window.FUNDOS_CODIGO = '241211';

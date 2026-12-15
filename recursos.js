@@ -341,14 +341,24 @@ async function ajustaAvatares(){
   });
 }
 
-/* ---------- Fundo em imagem animada (WebP) ---------- */
+/* ---------- Fundo em imagem animada (com fundos exclusivos protegidos por código) ---------- */
+/* Os fundos comuns vêm de window.FUNDOS e os exclusivos de window.FUNDOS_BLOQ (fundos/lista.js).
+   O código fica em window.FUNDOS_CODIGO. A liberação vale enquanto a aba/app estiver aberta. */
+const fundoDesbloq=()=>sessionStorage.getItem('fundoOk')==='1';
 function fundoLista(){
-  const F=window.FUNDOS;if(!F)return [];
-  return (Array.isArray(F)?F:Object.values(F).flat()).filter(f=>String(f).trim()).map(f=>{const n=nomeArq(f,'fundos');return{nome:n,src:'fundos/'+encodeURIComponent(n)}});
+  const mk=(f,bloq)=>{const n=nomeArq(f,'fundos');return{nome:n,src:'fundos/'+encodeURIComponent(n),bloq}};
+  const F=window.FUNDOS,B=window.FUNDOS_BLOQ;
+  const a=F?(Array.isArray(F)?F:Object.values(F).flat()):[];
+  const b=Array.isArray(B)?B:[];
+  return [...a.filter(f=>String(f).trim()).map(f=>mk(f,false)),...b.filter(f=>String(f).trim()).map(f=>mk(f,true))];
 }
-const fundoImgAtiva=()=>!!D.fundo&&D.fundo.modo==='imagem'&&!!D.fundo.src&&fundoLista().some(x=>x.src===D.fundo.src);
+const fundoImgAtiva=()=>{
+  const f=D.fundo;if(!f||f.modo!=='imagem'||!f.src)return false;
+  const x=fundoLista().find(y=>y.src===f.src);
+  return !!x&&(!x.bloq||fundoDesbloq());
+};
 function aplicaFundoImg(){
-  const f=D.fundo,on=fundoImgAtiva(),el=$('#bgimg'),ov=$('#bgov'),lista=fundoLista();
+  const f=D.fundo,on=fundoImgAtiva(),el=$('#bgimg'),ov=$('#bgov'),lista=fundoLista(),ok=fundoDesbloq(),temB=lista.some(x=>x.bloq);
   if(on){
     const aj={cobrir:'cover',conter:'contain',esticar:'100% 100%',repetir:'auto'}[f.ajuste]||'cover';
     el.style.cssText=`display:block;inset:${f.desfoque?'-40px':'0'};background-image:url('${f.src}');background-size:${aj};background-repeat:${f.ajuste==='repetir'?'repeat':'no-repeat'};background-position:center;filter:blur(${f.desfoque}px)`;
@@ -358,13 +368,30 @@ function aplicaFundoImg(){
   $('#grpImg').hidden=f.modo!=='imagem';
   $('#fmTema').classList.toggle('on',f.modo!=='imagem');$('#fmImg').classList.toggle('on',f.modo==='imagem');
   $('#fjAjuste').value=f.ajuste;$('#fjEsc').value=f.escurecer;$('#fjBlur').value=f.desfoque;
-  $('#fundoGal').innerHTML=lista.map(x=>`<button type="button" class="fu ${x.src===f.src?'on':''}" data-fu="${esc(x.src)}" title="${esc(decodeURIComponent(x.nome))}"><img src="${esc(x.src)}" alt="" loading="lazy" ${semImg}></button>`).join('');
-  $('#fundoNota').textContent=typeof window.FUNDOS==='undefined'?'O arquivo fundos/lista.js não foi carregado ou tem erro. Confira se o index.html carrega essa lista.':!lista.length?'Nenhum fundo na lista. Coloque o arquivo na pasta fundos e escreva o nome em fundos/lista.js.':f.modo==='imagem'&&!f.src?'Escolha um fundo acima.':f.modo==='imagem'&&!on?'O fundo escolhido não está mais na lista. Escolha outro.':'';
+  $('#fundoGal').innerHTML=lista.map(x=>x.bloq&&!ok
+    ?`<button type="button" class="fu lock" data-fu-lock="1" title="Exclusivo: precisa do código" aria-label="Fundo bloqueado">🔒</button>`
+    :`<button type="button" class="fu ${x.src===f.src?'on':''}" data-fu="${esc(x.src)}" title="${esc(decodeURIComponent(x.nome))}"><img src="${esc(x.src)}" alt="" loading="lazy" ${semImg}></button>`).join('');
+  $('#fundoCodRow').hidden=!temB||ok;
+  $('#fundoBloqRow').hidden=!temB||!ok;
+  const sel=lista.find(x=>x.src===f.src);
+  $('#fundoNota').textContent=typeof window.FUNDOS==='undefined'?'O arquivo fundos/lista.js não foi carregado ou tem erro. Confira se o index.html carrega essa lista.':!lista.length?'Nenhum fundo na lista. Coloque o arquivo na pasta fundos e escreva o nome em fundos/lista.js.':f.modo==='imagem'&&!f.src?'Escolha um fundo acima.':f.modo==='imagem'&&sel&&sel.bloq&&!on?'Este fundo é exclusivo. Digite o código para usar.':f.modo==='imagem'&&!on?'O fundo escolhido não está mais na lista. Escolha outro.':'';
 }
 function iniciaFundoImg(){
   $('#fmTema').onclick=()=>{D.fundo.modo='tema';save();aplicaTema()};
   $('#fmImg').onclick=()=>{D.fundo.modo='imagem';save();aplicaTema()};
-  $('#fundoGal').onclick=e=>{const b=e.target.closest('[data-fu]');if(b){D.fundo.src=b.dataset.fu;D.fundo.modo='imagem';save();aplicaTema()}};
+  $('#fundoGal').onclick=e=>{
+    if(e.target.closest('[data-fu-lock]')){toast('Digite o código abaixo para liberar');const c=$('#fundoCod');if(c)c.focus();return}
+    const b=e.target.closest('[data-fu]');
+    if(b){D.fundo.src=b.dataset.fu;D.fundo.modo='imagem';save();aplicaTema()}
+  };
+  $('#fundoCodOk').onclick=()=>{
+    const cod=String(window.FUNDOS_CODIGO==null?'':window.FUNDOS_CODIGO).trim();
+    if(!cod)return toast('Defina o código em fundos/lista.js (FUNDOS_CODIGO)');
+    if($('#fundoCod').value.trim()===cod){sessionStorage.setItem('fundoOk','1');$('#fundoCod').value='';toast('Fundos exclusivos liberados');aplicaTema()}
+    else toast('Código incorreto');
+  };
+  $('#fundoCod').onkeydown=e=>{if(e.key==='Enter')$('#fundoCodOk').click()};
+  $('#fundoBloq').onclick=()=>{sessionStorage.removeItem('fundoOk');aplicaTema()};
   $('#fjAjuste').onchange=e=>{D.fundo.ajuste=e.target.value;save();aplicaFundoImg()};
   $('#fjEsc').oninput=e=>{D.fundo.escurecer=+e.target.value;save();aplicaFundoImg()};
   $('#fjBlur').oninput=e=>{D.fundo.desfoque=+e.target.value;save();aplicaFundoImg()};
