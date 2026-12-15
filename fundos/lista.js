@@ -12,6 +12,8 @@ window.FUNDOS = [
   'son-goku.webp',
   'miles-morales.jpg',
   'iron-man-doctor.jpg',
+  'hatsune-miku-asus.jpg',
+  'grand-theft-auto-vi.jpg',
 ];
 
 // ===== Fundos exclusivos (protegidos por código) =====

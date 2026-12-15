@@ -26,6 +26,7 @@ window.MOLDURAS = {
     'gta6.png',
     'fnaf.png',
     'spring-a.webp',
+    'doutor-destino.webp',
   ],
   'Marcas': [
     'ferrari.png',
