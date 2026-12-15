@@ -22,6 +22,7 @@ window.FUNDOS_BLOQ = [
    'doujindream.jpg',
    'blonde_girl.png',
    'ss2.png',
+   'shehulk201.jpg',
 ];
 
 // O CÓDIGO DE ACESSO: escreva o que quiser entre aspas.
