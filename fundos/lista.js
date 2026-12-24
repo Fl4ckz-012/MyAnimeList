@@ -17,6 +17,7 @@ window.FUNDOS = [
   'Homem-Aranha.jpg',
   'marvels.jpg',
   'doctor-doom.jpg',
+  'howw.jpg',
 ];
 
 // ===== Fundos exclusivos (protegidos por código) =====
