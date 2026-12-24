@@ -43,6 +43,7 @@ window.MOLDURAS = {
     'gwen-a.webp',
     'miguel-a.webp',
     'miles-a.webp',
+    'deadpool.png',
   ],
   'Originais': [
     // suas molduras feitas por você entram aqui

@@ -14,6 +14,9 @@ window.FUNDOS = [
   'iron-man-doctor.jpg',
   'hatsune-miku-asus.jpg',
   'grand-theft-auto-vi.jpg',
+  'Homem-Aranha.jpg',
+  'marvels.jpg',
+  'doctor-doom.jpg',
 ];
 
 // ===== Fundos exclusivos (protegidos por código) =====
