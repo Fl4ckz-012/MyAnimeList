@@ -1,8 +1,8 @@
 /* ===== Recursos extras: Descobrir, Calendário, Conquistas, Gráficos, Lembretes, Backup, Nuvem e App ===== */
 
 /* ---------- AniList ---------- */
-async function aniQuery(query,variables){
-  const r=await fetchComTimeout('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({query,variables})},12000);
+async function aniQuery(query,variables,ms=12000){
+  const r=await fetchComTimeout('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({query,variables})},ms);
   if(!r.ok)throw new Error('AniList '+r.status);
   const j=await r.json();if(j.errors)throw new Error(j.errors[0].message);return j.data;
 }
@@ -353,6 +353,7 @@ function fundoLista(){
   return [...a.filter(f=>String(f).trim()).map(f=>mk(f,false)),...b.filter(f=>String(f).trim()).map(f=>mk(f,true))];
 }
 const fundoImgAtiva=()=>{
+  if(discretoLer())return false;
   const f=D.fundo;if(!f||f.modo!=='imagem'||!f.src)return false;
   const x=fundoLista().find(y=>y.src===f.src);
   return !!x&&(!x.bloq||fundoDesbloq());
@@ -374,7 +375,7 @@ function aplicaFundoImg(){
   $('#fundoCodRow').hidden=!temB||ok;
   $('#fundoBloqRow').hidden=!temB||!ok;
   const sel=lista.find(x=>x.src===f.src);
-  $('#fundoNota').textContent=typeof window.FUNDOS==='undefined'?'O arquivo fundos/lista.js não foi carregado ou tem erro. Confira se o index.html carrega essa lista.':!lista.length?'Nenhum fundo na lista. Coloque o arquivo na pasta fundos e escreva o nome em fundos/lista.js.':f.modo==='imagem'&&!f.src?'Escolha um fundo acima.':f.modo==='imagem'&&sel&&sel.bloq&&!on?'Este fundo é exclusivo. Digite o código para usar.':f.modo==='imagem'&&!on?'O fundo escolhido não está mais na lista. Escolha outro.':'';
+  $('#fundoNota').textContent=typeof window.FUNDOS==='undefined'?'O arquivo fundos/lista.js não foi carregado ou tem erro. Confira se o index.html carrega essa lista.':!lista.length?'Nenhum fundo na lista. Coloque o arquivo na pasta fundos e escreva o nome em fundos/lista.js.':discretoLer()&&f.modo==='imagem'?'Modo discreto ligado: o fundo em imagem fica escondido.':f.modo==='imagem'&&!f.src?'Escolha um fundo acima.':f.modo==='imagem'&&sel&&sel.bloq&&!on?'Este fundo é exclusivo. Digite o código para usar.':f.modo==='imagem'&&!on?'O fundo escolhido não está mais na lista. Escolha outro.':'';
 }
 function iniciaFundoImg(){
   $('#fmTema').onclick=()=>{D.fundo.modo='tema';save();aplicaTema()};
@@ -395,6 +396,70 @@ function iniciaFundoImg(){
   $('#fjAjuste').onchange=e=>{D.fundo.ajuste=e.target.value;save();aplicaFundoImg()};
   $('#fjEsc').oninput=e=>{D.fundo.escurecer=+e.target.value;save();aplicaFundoImg()};
   $('#fjBlur').oninput=e=>{D.fundo.desfoque=+e.target.value;save();aplicaFundoImg()};
+}
+
+/* ---------- Barra de atalhos no celular ---------- */
+function barraAtualiza(){
+  const b=$('#tabbar');if(!b)return;
+  const it=[['lib','Biblioteca'],['desc','Descobrir'],['cal','Agenda'],['tar','Tarefas'],['perfil','Perfil']];
+  b.innerHTML=it.map(([k,t])=>`<button type="button" data-tb="${k}" class="${D.tab===k?'on':''}" aria-label="${t}">${ic(k)}<span>${t}</span></button>`).join('');
+}
+
+/* ---------- Modo discreto ---------- */
+/* Esconde na hora o fundo em imagem, o tema animado e as cores (fica tudo neutro) e volta a trancar
+   os fundos exclusivos. Fica guardado só neste aparelho (não vai para o backup nem para a nuvem). */
+const discretoLer=()=>{try{return localStorage.getItem('discreto')==='1'}catch(e){return false}};
+document.documentElement.dataset.discreto=discretoLer()?'1':'0';
+function discretoAplica(){
+  const on=discretoLer();
+  document.documentElement.dataset.discreto=on?'1':'0';
+  const b=$('#discBtn');
+  if(b){b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));b.title=on?'Sair do modo discreto':'Modo discreto'}
+}
+function discretoAltera(){
+  const on=!discretoLer();
+  try{if(on)localStorage.setItem('discreto','1');else localStorage.removeItem('discreto')}catch(e){}
+  if(on)sessionStorage.removeItem('fundoOk');
+  discretoAplica();aplicaTema();
+  toast(on?'Modo discreto ligado':'Modo discreto desligado');
+}
+
+/* ---------- Importar a lista do AniList pelo nome de usuário ---------- */
+async function importaAniList(){
+  const msg=t=>{const e=$('#aiMsg');if(e)e.textContent=t};
+  const u=$('#aiUser').value.trim().replace(/^@/,'');
+  if(!u)return msg('Digite seu usuário do AniList.');
+  const extra=$('#aiExtra').checked,btn=$('#aiGo');
+  btn.disabled=true;msg('Buscando a lista… (listas grandes podem demorar um pouco)');
+  try{
+    const d=await aniQuery(`query($u:String){MediaListCollection(userName:$u,type:ANIME){lists{isCustomList entries{status progress score(format:POINT_10_DECIMAL) updatedAt completedAt{year month day} media{id title{romaji english native} coverImage{large} bannerImage startDate{year} status episodes duration meanScore genres description(asHtml:false) nextAiringEpisode{airingAt episode}}}}}}`,{u},40000);
+    const mapa={CURRENT:'and',REPEATING:'and',PLANNING:'nao',COMPLETED:'ja',PAUSED:'and',DROPPED:'nao'};
+    const tem=new Set(D.itens.map(i=>i.aid).filter(Boolean)),vistos=new Set(),novos=[];
+    let ja=0,fora=0;
+    const listas=(d.MediaListCollection&&d.MediaListCollection.lists)||[];
+    listas.filter(l=>!l.isCustomList).forEach(l=>(l.entries||[]).forEach(e=>{
+      const m=e.media;if(!m||vistos.has(m.id))return;vistos.add(m.id);
+      if(tem.has(m.id)){ja++;return}
+      const st=mapa[e.status];
+      if(!st||((e.status==='PAUSED'||e.status==='DROPPED')&&!extra)){fora++;return}
+      const it=mediaParaItem(m,st),eps=+it.eps||0,pr=+e.progress||0;
+      it.ep=st==='ja'&&eps?String(eps):(pr?String(eps?Math.min(pr,eps):pr):'');
+      if(e.score>0)it.nota=Number(e.score).toFixed(1);
+      const quando=e.updatedAt?e.updatedAt*1000:Date.now(),c=e.completedAt;
+      const dc=c&&c.year?`${String(c.day||1).padStart(2,'0')}/${String(c.month||1).padStart(2,'0')}/${c.year}`:'';
+      it.add=quando;
+      it.hist=[{s:st,d:(st==='ja'&&dc)?dc:new Date(quando).toLocaleDateString('pt-BR')}];
+      it.atual=st==='and'?quando:0;
+      if(e.status==='DROPPED')it.obs='Abandonado no AniList';
+      if(e.status==='PAUSED')it.obs='Pausado no AniList';
+      novos.push(it);
+    }));
+    D.itens=novos.concat(D.itens);D.aiUser=u;save();render();
+    msg(`Importados: ${novos.length}. Já estavam na lista: ${ja}.`+(fora?` Ignorados (pausados/abandonados): ${fora}.`:''));
+    toast('AniList: '+novos.length+' animes importados');
+  }catch(e){
+    msg(/404/.test(e.message)?'Não encontrei esse usuário, ou a lista é privada.':'Não consegui importar agora: '+e.message);
+  }finally{btn.disabled=false}
 }
 
 /* ---------- Aparência extra, app instalável e inicialização ---------- */
@@ -446,9 +511,19 @@ function extraAjustes(){
   $('#xInstT').textContent=matchMedia&&matchMedia('(display-mode: standalone)').matches?'O app já está instalado e aberto.':'No Chrome do computador ou do Android o botão acima libera quando o site pode ser instalado. No iPhone: Compartilhar > Adicionar à Tela de Início. Precisa estar em https (GitHub Pages) ou no localhost.';
   $('#xTok').value=D.sync.token||'';$('#xTok').onchange=e=>{D.sync.token=e.target.value.trim();save()};
   $('#xEnv').onclick=nuvemEnvia;$('#xBai').onclick=nuvemBaixa;
+  $('#aiUser').value=D.aiUser||'';$('#aiGo').onclick=importaAniList;
+  $('#aiUser').onkeydown=e=>{if(e.key==='Enter')importaAniList()};
 }
 function iniciaExtras(){
   aplicaExtras();extraAjustes();iniciaFundoImg();registraSW();
+  /* modo discreto: botão do topo e 3 toques no nome do site */
+  discretoAplica();
+  $('#discBtn').onclick=discretoAltera;
+  let toques=[];
+  $('#nome').addEventListener('click',()=>{const t=Date.now();toques=toques.filter(x=>t-x<700);toques.push(t);if(toques.length>=3){toques=[];discretoAltera()}});
+  /* barra de atalhos do celular: acompanha o menu lateral */
+  $('#tabbar').onclick=e=>{const b=e.target.closest('[data-tb]');if(b){fechaMenu();ir(b.dataset.tb)}};
+  const menuOrig=menu;menu=function(){menuOrig();barraAtualiza()};
   document.addEventListener('paste',e=>{
     if(D.tab!=='perfil')return;
     const f=[...((e.clipboardData&&e.clipboardData.files)||[])].find(x=>x.type&&x.type.startsWith('image/'));
