@@ -476,7 +476,8 @@ const RANKS_PADRAO=[
   {nome:'Intermediário',nivel:20,img:'intermediario.png'},{nome:'Viciado',nivel:30,img:'viciado.png'},
   {nome:'Profissional',nivel:40,img:'profissional.png'},{nome:'Mega',nivel:55,img:'mega.png'},
   {nome:'Supremo',nivel:70,img:'supremo.png'},{nome:'Celeste',nivel:85,img:'celeste.png'},
-  {nome:'Divino',nivel:95,img:'divino.png'},{nome:'Mestre Absoluto',nivel:100,img:'mestre-absoluto.png'}
+  {nome:'Divino',nivel:95,img:'divino.png'},{nome:'Mestre Absoluto',nivel:100,img:'mestre-absoluto.png'},
+  {nome:'Protagonista',nivel:150,img:'protagonista.png'}
 ];
 const nivelCfg=()=>Object.assign({ep:10,concluido:100,tarefa:25,nivelMax:100,base:40,expo:1.7},window.XP_CFG||{});
 const ranksLista=()=>(Array.isArray(window.RANKS)&&window.RANKS.length?window.RANKS:RANKS_PADRAO).slice().sort((a,b)=>a.nivel-b.nivel);

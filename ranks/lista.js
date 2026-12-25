@@ -14,14 +14,15 @@ window.RANKS = [
   { nome: 'Supremo',         nivel: 70,  img: 'Supremo.webp' },
   { nome: 'Celeste',         nivel: 85,  img: 'Celeste.webp' },
   { nome: 'Divino',          nivel: 95,  img: 'Divino.webp' },
-  { nome: 'Mestre Absoluto', nivel: 100, img: 'Mestre-Absoluto.webp' }
+  { nome: 'Mestre Absoluto', nivel: 100, img: 'Mestre-Absoluto.webp' },
+  { nome: 'Protagonista',    nivel: 150, img: 'Protagonista.webp' },
 ];
 
 // Quanto XP cada coisa vale e como o nível sobe.
 //   ep / concluido / tarefa: XP por episódio assistido, anime concluído e tarefa feita.
 //   nivelMax: nível máximo.
 //   base e expo: o XP total para o nível N é base x (N-1) elevado a expo. Aumente para subir mais devagar.
-window.XP_CFG = { ep: 10, concluido: 100, tarefa: 25, nivelMax: 100, base: 40, expo: 1.7 };
+window.XP_CFG = { ep: 10, concluido: 100, tarefa: 25, nivelMax: 200, base: 40, expo: 1.7 };
 
 // Área de testes de XP em Ajustes. Mude para false quando terminar os testes.
 window.XP_TESTE = true;
