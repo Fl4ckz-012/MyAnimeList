@@ -102,6 +102,7 @@ function extrasClick(e){
   if((b=t.closest('[data-chdn]'))){charMove(+b.dataset.chdn,1);return true}
   if((b=t.closest('[data-chrm]'))){charRemove(+b.dataset.chrm);return true}
   if(t.id==='chGo'){charsBusca();return true}
+  if((b=t.closest('[data-rkplay]'))){rankAnimTocar(ranksLista()[+b.dataset.rkplay]);return true}
   if((b=t.closest('[data-rkgo]'))){rankMove(+b.dataset.rkgo);return true}
   if((b=t.closest('[data-rksel]'))){RK.sel=+b.dataset.rksel;ranksTab();return true}
   if(t.closest('[data-rkopen]')){RK.sel=null;ir('ranks');return true}
@@ -516,6 +517,7 @@ function checaNivel(){
   if(n>D.nivelVisto){
     const r0=rankDe(D.nivelVisto),r1=rankDe(n);
     toast('Nível '+n+'!'+(r1.nome!==r0.nome?' Novo rank: '+r1.nome:''));
+    if(r1.nome!==r0.nome&&!D.rankAnimOff)setTimeout(()=>rankAnimTocar(r1),350);
     D.nivelVisto=n;save();
   }else if(n<D.nivelVisto){D.nivelVisto=n;save()}
 }
@@ -545,6 +547,7 @@ function xpTesteAtualiza(){
 function xpTesteClick(e){
   const b=e.target.closest('[data-xpt]');if(!b)return;
   const k=b.dataset.xpt,c=nivelCfg();
+  if(k==='anim'){rankAnimTocar(rankDe(nivelAtual()));return}
   if(k==='zero')D.xpBonus=0;
   else if(k==='max')D.xpBonus=Math.max(0,xpParaNivel(c.nivelMax)-xpBase());
   else if(k==='reframes'){D.desb=[];D.conq=null}
@@ -651,7 +654,7 @@ function ranksTab(){
     <div class="rkt-stage">
       <button type="button" class="rkt-nav" data-rkgo="-1" aria-label="Rank anterior" ${i?'':'disabled'}>‹</button>
       ${lado(l[i-1],i-1)}
-      <div class="rkt-main ${desb?'':'bloq'}"><div class="rkt-img">${rankBadge(r)}</div>${desb?'':'<span class="rkt-lock" aria-hidden="true">🔒</span>'}<div class="rkt-name">${esc(r.nome)}</div><div class="rkt-tag">${estado}</div></div>
+      <div class="rkt-main ${desb?'':'bloq'}"><div class="rkt-img ${desb?'play':''}" ${desb?`data-rkplay="${i}" role="button" aria-label="Ver a animação de ${esc(r.nome)}"`:''}>${rankBadge(r)}</div>${desb?'':'<span class="rkt-lock" aria-hidden="true">🔒</span>'}<div class="rkt-name">${esc(r.nome)}</div><div class="rkt-tag">${estado}</div>${desb?`<button type="button" class="rkt-play" data-rkplay="${i}">▶ Ver animação</button>`:''}</div>
       ${lado(l[i+1],i+1)}
       <button type="button" class="rkt-nav" data-rkgo="1" aria-label="Próximo rank" ${i<l.length-1?'':'disabled'}>›</button>
     </div>
@@ -708,6 +711,49 @@ function bannerLiga(){
   const g=$('#bnGal');if(g)g.onclick=e=>{const x=e.target.closest('[data-bn]');if(x){set(x.dataset.bn);toast('Fundo atualizado')}};
 }
 
+/* ---------- Animação ao subir de rank (um vídeo MP4 por rank) ---------- */
+/* O vídeo de cada rank fica em ranks/animacoes (veja ranks/lista.js). Se o arquivo não existir,
+   toca uma animação simples feita no código, com a imagem do rank. */
+const RKA={t:null};
+function rankAnimSrc(r){
+  if(!r||r.anim===false)return '';
+  const pasta=String(window.RANK_ANIM_PASTA||'ranks/animacoes').replace(/\/+$/,'');
+  let n=typeof r.anim==='string'&&r.anim.trim()?r.anim.trim():(r.img?String(r.img).replace(/\.[a-z0-9]+$/i,'')+'.mp4':'');
+  if(!n)return '';
+  n=n.replace(/^\.?\//,'');
+  if(n.startsWith(pasta+'/'))n=n.slice(pasta.length+1);
+  return pasta+'/'+encodeURIComponent(n);
+}
+function rankAnimFecha(){const d=$('#dRankAnim');if(d&&d.open)d.close()}
+function rankAnimSom(){const v=$('#rkVideo'),b=$('#rkSom');if(v&&b)b.textContent=v.muted?'🔇 Ativar som':'🔊 Som'}
+function rankAnimFallback(r){
+  const fb=$('#rkFallback'),v=$('#rkVideo');
+  v.pause();v.hidden=true;$('#rkSom').hidden=true;
+  fb.innerHTML=`<div class="rka-glow"></div><div class="rka-img">${rankBadge(r)}</div><div class="rka-t">NOVO RANK</div><div class="rka-n">${esc(r.nome)}</div>`;
+  fb.hidden=false;
+  clearTimeout(RKA.t);RKA.t=setTimeout(rankAnimFecha,4500);
+}
+async function rankAnimTocar(r){
+  const d=$('#dRankAnim');if(!d||!r||d.open)return;
+  const v=$('#rkVideo'),fb=$('#rkFallback'),src=rankAnimSrc(r);
+  clearTimeout(RKA.t);
+  fb.hidden=true;fb.innerHTML='';v.hidden=false;$('#rkSom').hidden=false;
+  d.showModal();
+  if(!src)return rankAnimFallback(r);
+  v.onerror=()=>{if(d.open&&!v.hidden)rankAnimFallback(r)};
+  v.onended=rankAnimFecha;
+  v.muted=false;v.src=src;
+  try{await v.play()}
+  catch(e){
+    if(e&&e.name==='NotAllowedError'){
+      /* o navegador não deixou tocar com som: toca mudo e o botão ativa o som */
+      v.muted=true;
+      try{await v.play()}catch(e2){return rankAnimFallback(r)}
+    }else return;
+  }
+  rankAnimSom();
+}
+
 /* ---------- Aparência extra, app instalável e inicialização ---------- */
 function aplicaExtras(){
   document.body.classList.toggle('compact',!!D.compacto);
@@ -760,6 +806,7 @@ function extraAjustes(){
   $('#aiUser').value=D.aiUser||'';$('#aiGo').onclick=importaAniList;
   $('#aiUser').onkeydown=e=>{if(e.key==='Enter')importaAniList()};
   $('#xpTeste').onclick=xpTesteClick;
+  $('#xRankAnim').checked=!D.rankAnimOff;$('#xRankAnim').onchange=e=>{D.rankAnimOff=!e.target.checked;save()};
 }
 function iniciaExtras(){
   aplicaExtras();extraAjustes();iniciaFundoImg();registraSW();
@@ -790,6 +837,10 @@ function iniciaExtras(){
   $('#main').addEventListener('touchend',e=>{if(tx==null)return;const dx=e.changedTouches[0].clientX-tx;tx=null;if(Math.abs(dx)>60)rankMove(dx<0?1:-1)},{passive:true});
   /* perfil flutuante, caixas extras do Perfil e testes de XP */
   $('#avBtn').onclick=abrePerfilCard;
+  /* animação de rank: pular, som e limpeza ao fechar */
+  $('#rkPular').onclick=rankAnimFecha;
+  $('#rkSom').onclick=()=>{const v=$('#rkVideo');v.muted=!v.muted;rankAnimSom()};
+  $('#dRankAnim').addEventListener('close',()=>{clearTimeout(RKA.t);const v=$('#rkVideo');v.pause();v.removeAttribute('src');v.load()});
   const perfilOrig=perfil;perfil=function(){perfilOrig();perfilExtras()};
   const abreCfgOrig=abreCfg;abreCfg=function(){abreCfgOrig();xpTesteAtualiza()};
   $('#cfgBtn').onclick=abreCfg;
