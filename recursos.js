@@ -102,6 +102,9 @@ function extrasClick(e){
   if((b=t.closest('[data-chdn]'))){charMove(+b.dataset.chdn,1);return true}
   if((b=t.closest('[data-chrm]'))){charRemove(+b.dataset.chrm);return true}
   if(t.id==='chGo'){charsBusca();return true}
+  if((b=t.closest('[data-rkgo]'))){rankMove(+b.dataset.rkgo);return true}
+  if((b=t.closest('[data-rksel]'))){RK.sel=+b.dataset.rksel;ranksTab();return true}
+  if(t.closest('[data-rkopen]')){RK.sel=null;ir('ranks');return true}
   return false;
 }
 
@@ -476,10 +479,16 @@ const RANKS_PADRAO=[
   {nome:'Intermediário',nivel:20,img:'intermediario.png'},{nome:'Viciado',nivel:30,img:'viciado.png'},
   {nome:'Profissional',nivel:40,img:'profissional.png'},{nome:'Mega',nivel:55,img:'mega.png'},
   {nome:'Supremo',nivel:70,img:'supremo.png'},{nome:'Celeste',nivel:85,img:'celeste.png'},
-  {nome:'Divino',nivel:95,img:'divino.png'},{nome:'Mestre Absoluto',nivel:100,img:'mestre-absoluto.png'},
-  {nome:'Protagonista',nivel:150,img:'protagonista.png'}
+  {nome:'Divino',nivel:95,img:'divino.png'},{nome:'Mestre Absoluto',nivel:100,img:'mestre-absoluto.png'}
 ];
-const nivelCfg=()=>Object.assign({ep:10,concluido:100,tarefa:25,nivelMax:100,base:40,expo:1.7},window.XP_CFG||{});
+const nivelCfg=()=>{
+  const c=Object.assign({ep:10,concluido:100,tarefa:25,nivelMax:100,base:40,expo:1.7},window.XP_CFG||{});
+  c.nivelMax=Math.max(2,Math.floor(+c.nivelMax)||100);
+  c.expo=+c.expo>0?+c.expo:1.7;
+  /* xpMax = XP total para chegar ao nível máximo; a curva se ajusta sozinha a esse número */
+  if(+c.xpMax>0)c.base=+c.xpMax/Math.pow(c.nivelMax-1,c.expo);
+  return c;
+};
 const ranksLista=()=>(Array.isArray(window.RANKS)&&window.RANKS.length?window.RANKS:RANKS_PADRAO).slice().sort((a,b)=>a.nivel-b.nivel);
 const rankImg=r=>r&&r.img?'ranks/'+encodeURIComponent(nomeArq(r.img,'ranks')):'';
 const fmtNum=n=>Number(n).toLocaleString('pt-BR');
@@ -522,6 +531,7 @@ function xpBoxHtml(){
   <div class="xp-row"><span>${fmtNum(ni.xp)} XP</span><span>${ni.max?'Nível máximo':fmtNum(ni.fim)+' XP para o nível '+(ni.n+1)}</span></div>
   <p class="msg">Ganhe XP: ${c.ep} por episódio, ${c.concluido} por anime concluído e ${c.tarefa} por tarefa feita.${prox?' Próximo rank: '+esc(prox.nome)+' no nível '+prox.nivel+'.':''}</p>
   ${ranksStripHtml(ni)}
+  <div class="row" style="margin-top:8px"><button type="button" data-rkopen="1">Ver todos os ranks</button></div>
   ${frN.length?`<p class="msg" style="margin:10px 0 4px">Molduras liberadas por nível:</p><div class="cfr">${frN.map(f=>`<span class="xp-fr ${ni.n>=f.n?'':'off'}"><img src="${esc(f.src)}" alt="" ${semImg}><small>Nv ${f.n}</small></span>`).join('')}</div>`:''}</div>`;
 }
 
@@ -582,8 +592,8 @@ function charRemove(i){charsLista().splice(i,1);save();charsDesenha()}
 /* caixas extras na aba Perfil (nível e personagens) */
 function perfilExtras(){
   const h=$('#main .perfil-head');if(!h)return;
-  h.insertAdjacentHTML('afterend',xpBoxHtml()+charsBoxHtml());
-  charsLiga();
+  h.insertAdjacentHTML('afterend',xpBoxHtml()+charsBoxHtml()+bannerBoxHtml());
+  charsLiga();bannerLiga();
 }
 
 /* ---------- Perfil flutuante (toque na foto do topo) ---------- */
@@ -595,7 +605,7 @@ function perfilCardHtml(){
   let min=0;it.forEach(i=>{min+=epsVistos(i)*(+i.dur||24)});
   const h=min/60,tempo=h>=48?(h/24).toFixed(1)+' dias':Math.round(h)+' h';
   const st=(v,l)=>`<div><b>${esc(v)}</b><span>${l}</span></div>`;
-  return `<div class="pc-banner"></div>
+  return `<div class="pc-banner" style="${esc(bannerStyle())}"></div>
   <div class="pc-body">
     <div class="pc-top"><div class="pc-av">${avatarHtml('pcav')}<span class="pc-rank" title="${esc(r.nome)}">${rankBadge(r)}</span></div><div class="pc-bubble">Nível ${ni.n} · ${esc(r.nome)}</div></div>
     <h2 class="pc-name">${esc(nomeUser())}</h2>
@@ -606,7 +616,7 @@ function perfilCardHtml(){
     <div class="pc-sec"><h4>Personagens favoritos</h4>${ch.length?`<div class="pc-chars">${ch.slice(0,5).map(c=>`<span class="pc-ch" title="${esc(c.nome)}" style="${cu(c.img)}"></span>`).join('')}${ch.length>5?`<span class="pc-more">+${ch.length-5}</span>`:''}</div>`:'<span class="msg">Escolha seus personagens favoritos na aba Perfil.</span>'}</div>
     <div class="pc-sec"><h4>Estatísticas</h4><div class="pc-stats">${st(it.length,'Itens')}${st(m.concluidos,'Concluídos')}${st(m.eps,'Episódios')}${st(tempo,'Tempo')}${st(m.fav,'Favoritos')}${st(media,'Nota média')}</div></div>
     <div class="pc-sec"><h4>Ranks</h4>${ranksStripHtml(ni)}</div>
-    <div class="pc-list"><button type="button" class="pc-row" data-pcgo="1"><span>Editar perfil</span><span>›</span></button><button type="button" class="pc-row" data-pcgo="1"><span>Conquistas (${feitas}/${CONQ.length})</span><span>›</span></button></div>
+    <div class="pc-list"><button type="button" class="pc-row" data-pcgo="perfil"><span>Editar perfil</span><span>›</span></button><button type="button" class="pc-row" data-pcgo="ranks"><span>Todos os ranks</span><span>›</span></button><button type="button" class="pc-row" data-pcgo="perfil"><span>Conquistas (${feitas}/${CONQ.length})</span><span>›</span></button></div>
   </div>`;
 }
 function abrePerfilCard(){
@@ -614,10 +624,88 @@ function abrePerfilCard(){
   d.innerHTML=perfilCardHtml();
   d.onclick=e=>{
     if(e.target===d){d.close();return}
-    if(e.target.closest('[data-pcgo]')){d.close();ir('perfil')}
+    const g=e.target.closest('[data-pcgo]');
+    if(g){d.close();if(g.dataset.pcgo==='ranks')RK.sel=null;ir(g.dataset.pcgo)}
   };
   d.showModal();
   ajustaAvatares();
+}
+
+/* ---------- Aba Ranks (rank grande, com setas) ---------- */
+ICON.ranks='<circle cx="12" cy="9" r="5"/><path d="M8.6 13.4 7 21l5-3 5 3-1.6-7.6"/>';
+const RK={sel:null};
+function rankMove(d){
+  if(D.tab!=='ranks')return;
+  const n=ranksLista().length;
+  RK.sel=Math.max(0,Math.min(n-1,(RK.sel==null?0:RK.sel)+d));
+  ranksTab();
+}
+function ranksTab(){
+  const l=ranksLista(),ni=nivelInfo(),cur=rankDe(ni.n),curI=Math.max(0,l.indexOf(cur));
+  if(RK.sel==null||RK.sel<0||RK.sel>=l.length)RK.sel=curI;
+  const i=RK.sel,r=l[i],desb=r.nivel<=ni.n,eIni=xpParaNivel(r.nivel);
+  const falta=Math.max(0,eIni-ni.xp),pct=eIni>0?Math.min(100,ni.xp/eIni*100):100;
+  const lado=(x,idx)=>x?`<button type="button" class="rkt-side ${x.nivel<=ni.n?'':'bloq'}" data-rksel="${idx}" aria-label="${esc(x.nome)}"><span class="rkt-sideimg">${rankBadge(x)}</span><small>${esc(x.nome)}</small></button>`:'<span class="rkt-side vazio"></span>';
+  const estado=desb?(i===curI?'Rank atual':'Conquistado'):'Bloqueado';
+  $('#main').innerHTML=`<div class="rkt">
+    <div class="rkt-stage">
+      <button type="button" class="rkt-nav" data-rkgo="-1" aria-label="Rank anterior" ${i?'':'disabled'}>‹</button>
+      ${lado(l[i-1],i-1)}
+      <div class="rkt-main ${desb?'':'bloq'}"><div class="rkt-img">${rankBadge(r)}</div>${desb?'':'<span class="rkt-lock" aria-hidden="true">🔒</span>'}<div class="rkt-name">${esc(r.nome)}</div><div class="rkt-tag">${estado}</div></div>
+      ${lado(l[i+1],i+1)}
+      <button type="button" class="rkt-nav" data-rkgo="1" aria-label="Próximo rank" ${i<l.length-1?'':'disabled'}>›</button>
+    </div>
+    <div class="rkt-list">
+      <div class="rkt-li"><span>Nível necessário</span><b>${r.nivel}</b></div>
+      <div class="rkt-li"><span>XP necessário</span><b>${fmtNum(eIni)}</b></div>
+      <div class="rkt-li"><span>Seu nível</span><b>${ni.n}</b></div>
+      <div class="rkt-li"><span>Seu XP</span><b>${fmtNum(ni.xp)}</b></div>
+      ${desb?'':`<div class="xp-bar" style="margin-top:10px"><i style="width:${pct}%"></i></div><div class="xp-row"><span>${pct.toFixed(0)}%</span><span>Faltam ${fmtNum(falta)} XP</span></div>`}
+    </div>
+    <div class="rkt-ths">${l.map((x,idx)=>`<button type="button" class="rkt-th ${x.nivel<=ni.n?'':'bloq'} ${idx===curI?'cur':''} ${idx===i?'sel':''}" data-rksel="${idx}" title="${esc(x.nome)} (nível ${x.nivel})" aria-label="${esc(x.nome)}">${rankBadge(x)}</button>`).join('')}</div>
+  </div>`;
+}
+function menuRanks(){
+  const m=$('#menu');if(!m||m.querySelector('[data-go="ranks"]'))return;
+  const cfg=m.querySelector('[data-go="cfg"]');
+  const html=`<button class="menu-it ${D.tab==='ranks'?'on':''}" data-go="ranks">${ic('ranks')}Ranks</button>`;
+  if(cfg)cfg.insertAdjacentHTML('beforebegin',html);else m.insertAdjacentHTML('beforeend',html);
+}
+
+/* ---------- Fundo (banner) do perfil flutuante ---------- */
+const bannersLista=()=>(window.BANNERS||[]).filter(f=>String(f).trim()).map(f=>{const n=nomeArq(f,'banners');return{nome:n,src:'banners/'+encodeURIComponent(n)}});
+function bannerStyle(){
+  const s=D.bannerSrc;if(!s)return '';
+  return cu(s)+';background-size:cover;background-position:center '+(D.bannerY==null?50:+D.bannerY)+'%';
+}
+function bannerBoxHtml(){
+  const l=bannersLista();
+  return `<div class="box" id="bnBox"><h3 style="margin-top:0">Fundo do perfil flutuante</h3>
+  <div class="pc-banner bn-prev" id="bnPrev" style="${esc(bannerStyle())}"></div>
+  <div class="row" style="margin-top:8px"><button type="button" id="bnEnviar">Enviar do aparelho</button><button type="button" id="bnSem">Voltar ao roxo</button><input type="file" id="bnArq" accept="image/*" hidden></div>
+  <div class="row"><input id="bnUrl" placeholder="Cole o link de uma imagem"><button type="button" id="bnUsar">Usar link</button></div>
+  <label class="msg">Posição da imagem na faixa (cima ↔ baixo)<br><input type="range" id="bnY" min="0" max="100" value="${D.bannerY==null?50:+D.bannerY}" style="width:100%"></label>
+  ${l.length?`<p class="msg" style="margin:8px 0 4px">Da pasta banners (aceita animados):</p><div class="fundos" id="bnGal">${l.map(x=>`<button type="button" class="fu ${x.src===D.bannerSrc?'on':''}" data-bn="${esc(x.src)}" title="${esc(decodeURIComponent(x.nome))}"><img src="${esc(x.src)}" alt="" loading="lazy" ${semImg}></button>`).join('')}</div>`:'<p class="msg">Para fundo animado (WebP ou GIF), ponha o arquivo na pasta banners e escreva o nome em banners/lista.js. Enviar do aparelho converte a imagem em estática.</p>'}
+  </div>`;
+}
+function bannerLiga(){
+  if(!$('#bnBox'))return;
+  const prev=()=>$('#bnPrev').setAttribute('style',bannerStyle());
+  const set=src=>{D.bannerSrc=src;save();prev();if(!src){D.bannerY=50;$('#bnY').value=50}};
+  $('#bnEnviar').onclick=()=>$('#bnArq').click();
+  $('#bnArq').onchange=async e=>{
+    const f=e.target.files[0];e.target.value='';if(!f)return;
+    if(!f.type||!f.type.startsWith('image/'))return toast('Esse arquivo não é uma imagem.');
+    try{set(await reduzImagem(f,900,0.85));toast('Fundo atualizado')}catch(x){toast('Não consegui ler essa imagem. Tente JPG, PNG ou WebP.')}
+  };
+  $('#bnUsar').onclick=async()=>{
+    const u=normalizaLink($('#bnUrl').value);if(!u)return;
+    toast('Verificando a imagem…');
+    if(await imagemCarrega(u)){set(u);toast('Fundo atualizado')}else toast('Não consegui carregar esse link.');
+  };
+  $('#bnSem').onclick=()=>{set('');toast('Voltou ao roxo')};
+  $('#bnY').oninput=e=>{D.bannerY=+e.target.value;save();prev()};
+  const g=$('#bnGal');if(g)g.onclick=e=>{const x=e.target.closest('[data-bn]');if(x){set(x.dataset.bn);toast('Fundo atualizado')}};
 }
 
 /* ---------- Aparência extra, app instalável e inicialização ---------- */
@@ -682,7 +770,24 @@ function iniciaExtras(){
   $('#nome').addEventListener('click',()=>{const t=Date.now();toques=toques.filter(x=>t-x<700);toques.push(t);if(toques.length>=3){toques=[];discretoAltera()}});
   /* barra de atalhos do celular: acompanha o menu lateral */
   $('#tabbar').onclick=e=>{const b=e.target.closest('[data-tb]');if(b){fechaMenu();ir(b.dataset.tb)}};
-  const menuOrig=menu;menu=function(){menuOrig();barraAtualiza()};
+  const menuOrig=menu;menu=function(){menuOrig();menuRanks();barraAtualiza()};
+  /* aba Ranks: o render original não conhece essa aba, então ela passa por aqui */
+  const renderOrig=render;
+  render=function(){
+    if(D.tab!=='ranks')return renderOrig();
+    $('#cats').innerHTML='';
+    if(typeof checaConquistas==='function')checaConquistas();
+    ranksTab();menu();
+    if(typeof ajustaAvatares==='function')ajustaAvatares();
+  };
+  document.addEventListener('keydown',e=>{
+    if(D.tab!=='ranks'||document.querySelector('dialog[open]'))return;
+    const t=e.target;if(t&&/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))return;
+    if(e.key==='ArrowLeft')rankMove(-1);else if(e.key==='ArrowRight')rankMove(1);
+  });
+  let tx=null;
+  $('#main').addEventListener('touchstart',e=>{tx=D.tab==='ranks'?e.touches[0].clientX:null},{passive:true});
+  $('#main').addEventListener('touchend',e=>{if(tx==null)return;const dx=e.changedTouches[0].clientX-tx;tx=null;if(Math.abs(dx)>60)rankMove(dx<0?1:-1)},{passive:true});
   /* perfil flutuante, caixas extras do Perfil e testes de XP */
   $('#avBtn').onclick=abrePerfilCard;
   const perfilOrig=perfil;perfil=function(){perfilOrig();perfilExtras()};

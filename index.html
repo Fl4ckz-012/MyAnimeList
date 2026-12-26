@@ -71,7 +71,7 @@ html[data-discreto="1"] .av .frame{animation:none!important}
 .xp-fr.off img{opacity:.35;filter:grayscale(1)}
 .rk-img{width:100%;height:100%;object-fit:contain;display:block}
 .rk-ph{display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-weight:800;font-size:.9rem;background:color-mix(in srgb,var(--acc) 35%,var(--bsolid));color:var(--ink)}
-.rk-strip{display:flex;gap:6px;overflow-x:auto;padding:4px 2px 6px;margin-top:8px}
+.rk-strip{display:flex;gap:6px;overflow-x:auto;padding:4px 2px 6px;margin-top:8px;scrollbar-width:thin;scrollbar-color:var(--acc) transparent}
 .rk-mini{width:34px;height:34px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid transparent;overflow:hidden;background:var(--bsolid)}
 .rk-mini.cur{border-color:var(--acc)}
 .rk-mini.off{opacity:.3;filter:grayscale(1)}
@@ -84,6 +84,35 @@ html[data-discreto="1"] .av .frame{animation:none!important}
 .chr-act{display:flex;gap:4px;margin-top:4px}
 .chr-act button{flex:1;padding:2px 0;font-size:.8rem;min-width:0}
 .chr-act button:disabled{opacity:.35;cursor:default}
+/* aba Ranks */
+.rkt{background:radial-gradient(ellipse at 50% 25%,color-mix(in srgb,var(--acc) 24%,transparent),transparent 65%),color-mix(in srgb,var(--bsolid) 75%,transparent);border:1px solid var(--line);border-radius:18px;padding:18px 8px 14px;margin-bottom:14px;text-align:center}
+.rkt-stage{display:flex;align-items:center;justify-content:center;gap:4px}
+.rkt-nav{flex:none;width:34px;height:60px;font-size:2rem;line-height:1;padding:0;border:0;background:none;color:var(--ink)}
+.rkt-nav:disabled{opacity:.2;cursor:default}
+.rkt-side{flex:1;min-width:0;max-width:140px;display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:0;padding:0;opacity:.55}
+.rkt-side:hover{opacity:.9}
+.rkt-side.vazio{visibility:hidden}
+.rkt-sideimg{display:block;width:min(88px,19vw);height:min(88px,19vw)}
+.rkt-side.bloq .rkt-sideimg{filter:grayscale(1) brightness(.6)}
+.rkt-side small{font-size:.7rem;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.rkt-main{flex:none;width:min(250px,44vw);position:relative}
+.rkt-img{width:min(230px,42vw);height:min(230px,42vw);margin:0 auto;filter:drop-shadow(0 10px 24px rgba(0,0,0,.55))}
+.rkt-main.bloq .rkt-img{filter:grayscale(1) brightness(.55)}
+.rkt-lock{position:absolute;left:50%;bottom:66px;transform:translateX(-50%);font-size:1.7rem}
+.rkt-name{margin-top:10px;font-size:1.35rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;overflow-wrap:anywhere}
+.rkt-tag{font-size:.8rem;color:var(--mute)}
+.rkt-img .rk-ph{font-size:4rem;border-radius:50%}
+.rkt-list{text-align:left;margin:16px auto 0;max-width:420px;padding:0 6px}
+.rkt-li{display:flex;justify-content:space-between;gap:10px;padding:9px 4px;border-bottom:1px solid var(--line);font-size:.9rem}
+.rkt-li span{color:var(--mute)}
+.rkt-ths{display:flex;gap:8px;overflow-x:auto;justify-content:safe center;padding:16px 4px 4px;scrollbar-width:thin;scrollbar-color:var(--acc) transparent}
+.rkt-th{width:48px;height:48px;flex:none;border-radius:50%;padding:0;overflow:hidden;border:2px solid transparent;background:var(--bsolid)}
+.rkt-th.sel{border-color:var(--acc)}
+.rkt-th.cur{box-shadow:0 0 0 2px var(--acc)}
+.rkt-th.bloq{opacity:.35;filter:grayscale(1)}
+/* fundo do perfil flutuante */
+.bn-prev{border-radius:12px;height:84px}
+html[data-discreto="1"] .pc-banner{background:linear-gradient(135deg,var(--acc),color-mix(in srgb,var(--acc) 35%,#000))!important}
 </style>
 </head>
 <body>
@@ -210,6 +239,7 @@ html[data-discreto="1"] .av .frame{animation:none!important}
 <script defer src="capas/lista.js"></script>
 <script defer src="fundos/lista.js"></script>
 <script defer src="ranks/lista.js"></script>
+<script defer src="banners/lista.js"></script>
 <script defer src="script.js"></script>
 <script defer src="recursos.js"></script>
 </body>
