@@ -18,6 +18,7 @@ window.FUNDOS = [
   'marvels.jpg',
   'doctor-doom.jpg',
   'howw.jpg',
+  'ghost-rider.webp',
 ];
 
 // ===== Fundos exclusivos (protegidos por código) =====
