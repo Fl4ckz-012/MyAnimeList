@@ -5,5 +5,12 @@
 // 3) Na aba Perfil, em "Fundo do perfil flutuante", toque na imagem para usar.
 // Dica: a faixa é larga e baixa (cerca de 350 x 92), então imagens horizontais ficam melhores.
 window.BANNERS = [
-  // 'meu-banner.webp',
+    'Fenix.mp4',
+    'Anime.jpg',
+    'tokyo.jpg',
+    'luffy.webp',
+    'vegeta.jpg',
+    'super-saiyan.jpeg',
+    'tomioka.jpg',
+    'miles.jpg',
 ];
