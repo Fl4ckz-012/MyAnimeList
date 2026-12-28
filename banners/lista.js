@@ -13,4 +13,8 @@ window.BANNERS = [
     'super-saiyan.jpeg',
     'tomioka.jpg',
     'miles.jpg',
+    'femme-soule.mp4',
+    'ronova.mp4',
+    'arlecchino.mp4',
+
 ];
